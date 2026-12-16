@@ -1,0 +1,49 @@
+rm -rf build build-tsan
+mkdir -p build
+gcc -std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE -Isrc -o build/bench src/bench.c src/tsc.c src/topo.c src/hist.c src/lock_registry.c src/lock_futex.c src/lock_spin.c src/lock_pthread.c src/policy.c src/lock_adaptive.c src/cgroup.c -lm
+gcc -std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE -Isrc -o build/wakebench src/wakebench.c src/tsc.c src/topo.c src/hist.c src/lock_registry.c src/lock_futex.c src/lock_spin.c src/lock_pthread.c src/policy.c src/lock_adaptive.c src/cgroup.c -lm
+gcc -std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE -Isrc -o build/calib src/calib.c src/tsc.c src/topo.c src/hist.c src/lock_registry.c src/lock_futex.c src/lock_spin.c src/lock_pthread.c src/policy.c src/lock_adaptive.c src/cgroup.c -lm
+gcc -std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE -Isrc -o build/test_locks tests/test_locks.c src/tsc.c src/topo.c src/hist.c src/lock_registry.c src/lock_futex.c src/lock_spin.c src/lock_pthread.c src/policy.c src/lock_adaptive.c src/cgroup.c -lm
+gcc -std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE -Isrc -o build/sqlbench src/sqlbench.c src/tsc.c src/topo.c src/hist.c -lsqlite3 -ldl -lm
+gcc -std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE -fPIC -shared -fvisibility=hidden -Isrc -o build/libflshim.so src/shim.c src/tsc.c src/topo.c src/hist.c src/lock_registry.c src/lock_futex.c src/lock_spin.c src/lock_pthread.c src/policy.c src/lock_adaptive.c src/cgroup.c -lm
+./build/test_locks
+PASS park                   T=2  counter=2000000/2000000 overlaps=0 slow=46188 spin_acq=0 parks=40651 wakes=81108 forced=0 wake_samples=0 103ms
+PASS park                   T=8  counter=2000000/2000000 overlaps=0 slow=230468 spin_acq=0 parks=271519 wakes=340419 forced=0 wake_samples=0 152ms
+PASS park                   T=32 counter=2000000/2000000 overlaps=0 slow=372135 spin_acq=0 parks=523798 wakes=517203 forced=0 wake_samples=0 227ms
+PASS spin                   T=2  counter=2000000/2000000 overlaps=0 slow=131244 spin_acq=131244 parks=0 wakes=0 forced=0 wake_samples=0 76ms
+PASS spin                   T=8  counter=2000000/2000000 overlaps=0 slow=185418 spin_acq=185418 parks=0 wakes=0 forced=0 wake_samples=0 148ms
+PASS spin                   T=32 counter=2000000/2000000 overlaps=0 slow=228434 spin_acq=228434 parks=0 wakes=0 forced=0 wake_samples=0 518ms
+PASS stp:100                T=2  counter=2000000/2000000 overlaps=0 slow=54894 spin_acq=27802 parks=26913 wakes=53386 forced=0 wake_samples=0 94ms
+PASS stp:100                T=8  counter=2000000/2000000 overlaps=0 slow=293876 spin_acq=99748 parks=265440 wakes=315588 forced=0 wake_samples=0 144ms
+PASS stp:100                T=32 counter=2000000/2000000 overlaps=0 slow=403229 spin_acq=98885 parks=490355 wakes=448595 forced=0 wake_samples=0 212ms
+PASS stp:2000               T=2  counter=2000000/2000000 overlaps=0 slow=332006 spin_acq=331238 parks=953 wakes=1720 forced=0 wake_samples=0 119ms
+PASS stp:2000               T=8  counter=2000000/2000000 overlaps=0 slow=781686 spin_acq=612955 parks=324028 wakes=390546 forced=0 wake_samples=0 270ms
+PASS stp:2000               T=32 counter=2000000/2000000 overlaps=0 slow=717724 spin_acq=446101 parks=602779 wakes=523902 forced=0 wake_samples=0 305ms
+PASS pthread                T=2  counter=2000000/2000000 overlaps=0 slow=0 spin_acq=0 parks=0 wakes=0 forced=0 wake_samples=0 117ms
+PASS pthread                T=8  counter=2000000/2000000 overlaps=0 slow=0 spin_acq=0 parks=0 wakes=0 forced=0 wake_samples=0 192ms
+PASS pthread                T=32 counter=2000000/2000000 overlaps=0 slow=0 spin_acq=0 parks=0 wakes=0 forced=0 wake_samples=0 304ms
+PASS pthread-adaptive       T=2  counter=2000000/2000000 overlaps=0 slow=0 spin_acq=0 parks=0 wakes=0 forced=0 wake_samples=0 111ms
+PASS pthread-adaptive       T=8  counter=2000000/2000000 overlaps=0 slow=0 spin_acq=0 parks=0 wakes=0 forced=0 wake_samples=0 214ms
+PASS pthread-adaptive       T=32 counter=2000000/2000000 overlaps=0 slow=0 spin_acq=0 parks=0 wakes=0 forced=0 wake_samples=0 301ms
+PASS ada                    T=2  counter=2000000/2000000 overlaps=0 slow=334104 spin_acq=334074 parks=45 wakes=75 forced=0 wake_samples=17 120ms
+PASS ada                    T=8  counter=2000000/2000000 overlaps=0 slow=526597 spin_acq=400061 parks=210762 wakes=251254 forced=0 wake_samples=42298 205ms
+PASS ada                    T=32 counter=2000000/2000000 overlaps=0 slow=501256 spin_acq=274092 parks=427964 wakes=381635 forced=0 wake_samples=108507 235ms
+PASS ada:beta=8             T=2  counter=2000000/2000000 overlaps=0 slow=322127 spin_acq=322126 parks=1 wakes=2 forced=0 wake_samples=1 120ms
+PASS ada:beta=8             T=8  counter=2000000/2000000 overlaps=0 slow=1076735 spin_acq=1076499 parks=332 wakes=544 forced=0 wake_samples=26 448ms
+PASS ada:beta=8             T=32 counter=2000000/2000000 overlaps=0 slow=1512128 spin_acq=1504653 parks=18845 wakes=21578 forced=0 wake_samples=3428 730ms
+PASS hedge                  T=2  counter=2000000/2000000 overlaps=0 slow=351436 spin_acq=351320 parks=134 wakes=250 forced=0 wake_samples=41 128ms
+PASS hedge                  T=8  counter=2000000/2000000 overlaps=0 slow=1020151 spin_acq=937779 parks=151608 wakes=192265 forced=0 wake_samples=21887 338ms
+PASS hedge                  T=32 counter=2000000/2000000 overlaps=0 slow=471874 spin_acq=86750 parks=529747 wakes=537424 forced=0 wake_samples=145817 237ms
+PASS hedge:beta=8,window=64 T=2  counter=2000000/2000000 overlaps=0 slow=363566 spin_acq=363466 parks=130 wakes=230 forced=0 wake_samples=45 129ms
+PASS hedge:beta=8,window=64 T=8  counter=2000000/2000000 overlaps=0 slow=1424632 spin_acq=1417887 parks=10466 wakes=17097 forced=0 wake_samples=671 473ms
+PASS hedge:beta=8,window=64 T=32 counter=2000000/2000000 overlaps=0 slow=1417719 spin_acq=1407459 parks=25193 wakes=30203 forced=0 wake_samples=3788 738ms
+PASS exp3                   T=2  counter=2000000/2000000 overlaps=0 slow=300566 spin_acq=294216 parks=4273 wakes=10611 forced=0 wake_samples=439 113ms
+PASS exp3                   T=8  counter=2000000/2000000 overlaps=0 slow=363638 spin_acq=185607 parks=240862 wakes=309268 forced=0 wake_samples=48993 150ms
+PASS exp3                   T=32 counter=2000000/2000000 overlaps=0 slow=503589 spin_acq=165664 parks=501294 wakes=503025 forced=0 wake_samples=130709 236ms
+PASS ta                     T=2  counter=2000000/2000000 overlaps=0 slow=335202 spin_acq=335046 parks=184 wakes=340 forced=0 wake_samples=66 126ms
+PASS ta                     T=8  counter=2000000/2000000 overlaps=0 slow=911076 spin_acq=816809 parks=161645 wakes=205828 forced=0 wake_samples=25361 292ms
+PASS ta                     T=32 counter=2000000/2000000 overlaps=0 slow=456895 spin_acq=73885 parks=518740 wakes=529309 forced=0 wake_samples=144946 238ms
+PASS ta:base=ada            T=2  counter=2000000/2000000 overlaps=0 slow=339716 spin_acq=339500 parks=284 wakes=500 forced=0 wake_samples=129 120ms
+PASS ta:base=ada            T=8  counter=2000000/2000000 overlaps=0 slow=464789 spin_acq=305851 parks=253144 wakes=301203 forced=0 wake_samples=49946 169ms
+PASS ta:base=ada            T=32 counter=2000000/2000000 overlaps=0 slow=548131 spin_acq=276869 parks=510906 wakes=446786 forced=0 wake_samples=125232 238ms
+ALL PASSED: 39/39 runs passed
