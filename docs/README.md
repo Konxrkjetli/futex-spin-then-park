@@ -4,6 +4,7 @@
 |---|---|
 | [`report.md`](report.md) | Paper draft (v1): experimental study of futex-based spin-then-park locks |
 | [`results/`](results/) | Generated result summaries per experiment (E1 to E9, T3, supplementary tests) |
+| [`assets/`](assets/) | Mount Fuji artwork used by the top-level README (hero, stat strip, divider; light and dark SVG) |
 | [`figures/`](figures/) | Figures 1 to 7 and 10 (SVG, with CSV twins) and generated tables 8 and 9 |
 | [`validation.md`](validation.md) | Generated harness validation report |
 | [`literature.md`](literature.md) | Verified bibliographic details and reading list |

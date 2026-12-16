@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 500" width="1280" height="500" role="img" aria-label="Black and white woodblock-style illustration of Mount Fuji with a snow cap, mist bands and a large sun">
+<title>Mount Fuji</title>
+<defs>
+<clipPath id="snowClip"><path d="M380,0 L820,0 L820,255 L790,232 L765,262 L735,226 L705,266 L678,222 L650,270 L622,224 L596,264 L568,222 L540,268 L512,228 L484,262 L455,234 L428,256 L400,244 L380,255 Z"/></clipPath>
+<clipPath id="bodyClip"><path d="M170,372 C340,364 492,262 578,96 L622,96 C712,258 870,360 1030,372 Z"/></clipPath>
+</defs>
+<rect width="1280" height="500" fill="#fafafa"/>
+<circle cx="940" cy="152" r="66" fill="#0a0a0a"/>
+<circle cx="940" cy="152" r="80" fill="none" stroke="#0a0a0a" stroke-width="1" opacity=".35"/>
+<path d="M0,352 C120,318 220,326 330,346 C420,300 520,322 600,346 C700,310 820,322 920,344 C1040,318 1160,326 1280,350 L1280,372 L0,372 Z" fill="#e2e2e2"/>
+<path d="M0,366 C140,344 260,352 380,366 C520,336 660,350 760,366 C900,342 1080,350 1280,366 L1280,380 L0,380 Z" fill="#bdbdbd"/>
+<path d="M170,372 C340,364 492,262 578,96 L622,96 C712,258 870,360 1030,372 Z" fill="#0a0a0a"/>
+<g clip-path="url(#bodyClip)">
+<g clip-path="url(#snowClip)"><rect x="380" y="90" width="440" height="200" fill="#fafafa"/>
+<g stroke="#0a0a0a" stroke-width="1.4" opacity=".4" stroke-linecap="round"><line x1="626" y1="100" x2="686" y2="270"/><line x1="646" y1="100" x2="706" y2="270"/><line x1="666" y1="100" x2="726" y2="270"/><line x1="686" y1="100" x2="746" y2="270"/><line x1="706" y1="100" x2="766" y2="270"/><line x1="726" y1="100" x2="786" y2="270"/></g></g>
+<g stroke="#fafafa" stroke-width="2.2" stroke-linecap="round" opacity=".85"><line x1="540" y1="268" x2="534" y2="322"/><line x1="596" y1="264" x2="588" y2="306"/><line x1="650" y1="270" x2="657" y2="338"/><line x1="705" y1="266" x2="716" y2="322"/><line x1="484" y1="262" x2="478" y2="300"/><line x1="568" y1="222" x2="566" y2="252"/><line x1="678" y1="222" x2="682" y2="250"/></g>
+</g>
+<path d="M170,372 C340,364 492,262 578,96 L622,96 C712,258 870,360 1030,372 Z" fill="none" stroke="#0a0a0a" stroke-width="3" stroke-linejoin="round"/>
+<g fill="#fafafa">
+<rect x="250" y="300" width="360" height="14" rx="7"/>
+<rect x="500" y="320" width="440" height="14" rx="7"/>
+<rect x="300" y="341" width="330" height="11" rx="5.5"/>
+<rect x="840" y="143" width="210" height="8" rx="4"/>
+<rect x="870" y="164" width="190" height="6" rx="3"/>
+<rect x="820" y="182" width="150" height="5" rx="2.5"/>
+</g>
+<line x1="0" y1="372" x2="1280" y2="372" stroke="#0a0a0a" stroke-width="1.2" opacity=".5"/>
+<g stroke="#0a0a0a" stroke-width="1.6" stroke-linecap="round" opacity=".5"><line x1="270" y1="392" x2="930" y2="392"/><line x1="330" y1="404" x2="870" y2="404"/><line x1="385" y1="416" x2="815" y2="416"/><line x1="440" y1="428" x2="760" y2="428"/><line x1="490" y1="440" x2="710" y2="440"/><line x1="536" y1="452" x2="664" y2="452"/></g>
+<g fill="none" stroke="#0a0a0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M196,104 q9,-10 18,0 q9,-10 18,0"/><path d="M252,84 q7,-8 14,0 q7,-8 14,0"/><path d="M228,128 q6,-7 12,0 q6,-7 12,0"/>
+</g>
+<g font-family="Georgia, 'Times New Roman', 'Noto Serif CJK JP', 'Hiragino Mincho ProN', serif" fill="#0a0a0a" text-anchor="middle" font-size="26">
+<text x="1210" y="72">富</text><text x="1210" y="106">士</text><text x="1210" y="140">山</text>
+</g>
+<text x="600" y="478" text-anchor="middle" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" letter-spacing="7" fill="#555555">SPIN  ·  SLEEP  ·  OR CLIMB THEN REST</text>
+<rect x="12" y="12" width="1256" height="476" fill="none" stroke="#0a0a0a" stroke-width="1.5" opacity=".6"/>
+</svg>
