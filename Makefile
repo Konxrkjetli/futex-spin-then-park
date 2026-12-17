@@ -9,7 +9,7 @@ LIB_SRC := src/tsc.c src/topo.c src/hist.c src/lock_registry.c \
 HDRS    := $(wildcard src/*.h)
 BINS    := build/bench build/wakebench build/calib build/test_locks build/sqlbench build/libflshim.so
 
-.PHONY: all tsan test test-tsan test-shim validate manifest figures print-flags clean
+.PHONY: all tsan test test-tsan test-shim validate manifest figures print-flags clean revision-run
 
 all: $(BINS)
 
@@ -55,6 +55,11 @@ validate: all tsan
 
 manifest: all
 	python3 scripts/manifest.py
+
+# Revision 1 (prereg-v2): E11-E14. Resumable (finished runs are skipped); E15/E16 need root:
+# see scripts/revision1_root.sh. Run counts: python3 scripts/experiments.py
+revision-run: all
+	for e in e11 e12 e13 e14; do python3 scripts/run_experiments.py $$e || exit 1; done
 
 print-flags:
 	@echo "CC=$(CC) CFLAGS=$(CFLAGS) LDLIBS=$(LDLIBS)"

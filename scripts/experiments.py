@@ -7,6 +7,7 @@ The runner (run_experiments.py) shuffles, executes and records them.
 Changing anything here after tag prereg-v1 is a deviation and must be logged.
 """
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -366,5 +367,209 @@ def e10():
     return runs
 
 
+# ---- Revision 1 (prereg-v2, RESEARCH_PHASE.md section 5.11): E11-E17 ----------
+# Written after tag prereg-v2 and before any E11-E17 data. Run totals are fixed
+# by 5.11 C: E11 = 210, E12 = 540, E13 = 340, E14 = 250 (E15 = 36, E16 = 4,
+# E17 = 40). Locks are interleaved within each experiment by the runner's
+# seeded shuffle.
+
+OCAP_NS = 2350      # = b1 = 1/2 x the E1 reference median, rounded to 50 ns; not tuned
+R1_RUNS_PHASE = 10  # S1/S2/R1 cells (as E4/E6)
+R1_RUNS_STEADY = 5  # steady cells and SQLite cells
+
+
+def r1_specs():
+    """label -> lock spec for the revision-1 locks (5.11 B)."""
+    frozen = tuned_locks()
+    ada = policy_spec("ada", 8)
+    ta = policy_spec("ta", 8, base="ada", ta=TA_PARAMS)
+    assert ada == frozen["ada"] and ta == frozen["ta"], "frozen specs differ from config/policy.json"
+    return {"ada": ada,
+            "ada-b1": policy_spec("ada", 1),
+            "ada-bo": ada + ",bo=1",
+            "ada-ocap": ada + f",ocap={OCAP_NS}",
+            "ada-ocap-bo": ada + f",ocap={OCAP_NS},bo=1",
+            "ta": ta,
+            "ta2": ta + ",tdet=2"}
+
+
+def r1_entries(names):
+    """[(label, spec)]: revision-1 labels via r1_specs(), anything else as in lock_entries."""
+    table = r1_specs()
+    return [(n, table[n]) if n in table else (n, n) for n in names]
+
+
+def r1_phase_cells(exp, label, spec):
+    """The six E6 workloads (S1, S2, R1 x T in {8, 16}), 10 runs each: 60 runs."""
+    runs = []
+    for t in E4_THREADS:
+        for r in range(R1_RUNS_PHASE):
+            for sched in ("S1", "S2"):
+                runs.append(with_spec(phase_run(exp, sched, label, t, r), label, spec))
+            runs.append(with_spec(random_run(exp, label, t, r), label, spec))
+    return runs
+
+
+def r1_throttled_run(exp, label, spec, hold, quota, rep):
+    """One E7-style run (T = 16, period 100 ms, one scope per run)."""
+    run = with_spec(steady_run(exp, label, hold, E7_THREADS, rep, E2_MS), label, spec)
+    qtag = f"q{quota}" if quota else "qnone"
+    run["id"] = run["id"].replace(f"{exp}_", f"{exp}_{qtag}_", 1)
+    run["wrap"] = scope_wrap(quota)
+    run["meta"].update({"quota_pct": quota, "period_ms": 100, "confirmatory": quota is not None})
+    return run
+
+
+def r1_sql_run(exp, label, spec, threads, rep):
+    """One SQLite run through the shim (E9 pattern)."""
+    run = {"id": f"{exp}_sql_{label.replace(':', '-')}_t{threads}_r{rep}", "tool": "sqlbench",
+           "args": ["--threads", threads, "--rows", 10000, "--write-pct", 10, "--duration-ms", 2000,
+                    "--warmup-ms", WARMUP_MS, "--window-ms", WINDOW_MS, "--pin", "cores",
+                    "--seed", rep + 1],
+           "meta": {"lock": label, "spec": spec, "threads": threads, "rep": rep, "app": "sqlite"}}
+    run["wrap"] = ["env", f"LD_PRELOAD={SHIM}", f"FL_SHIM_LOCK={spec}"]
+    return run
+
+
+def e11():
+    """Spin-loop confound (H5): S1 at T = 8, 16 (10 runs); steady hold 100 ns, 1 us at T = 16 (5 runs)."""
+    runs = []
+    names = ["spin", "stp:9450", "stp:37850", "stpb:9450", "stpb:37850", "ada", "ada-bo"]
+    for label, spec in r1_entries(names):
+        for t in E4_THREADS:
+            for r in range(R1_RUNS_PHASE):
+                runs.append(with_spec(phase_run("e11", "S1", label, t, r), label, spec))
+        for h in (100, 1000):
+            for r in range(R1_RUNS_STEADY):
+                runs.append(with_spec(steady_run("e11", label, h, 16, r, E2_MS), label, spec))
+    return runs
+
+
+def e12():
+    """Policy A ablation (H6): six E6 workloads, steady T = 32 at four holds, SQLite at T = 16, 32."""
+    runs = []
+    names = ["ada-b1", "ada", "ada-ocap", "ada-ocap-bo", "stp:37850", "stp:2350"]
+    for label, spec in r1_entries(names):
+        runs += r1_phase_cells("e12", label, spec)
+        for h in E2_HOLDS:
+            for r in range(R1_RUNS_STEADY):
+                runs.append(with_spec(steady_run("e12", label, h, 32, r, E2_MS), label, spec))
+        for t in (16, 32):
+            for r in range(R1_RUNS_STEADY):
+                runs.append(r1_sql_run("e12", label, spec, t, r))
+    return runs
+
+
+def e13():
+    """Fair baseline (H7): six E6 workloads; E7 hold 10 us at quota none (5), 400 (10), 200 (10)."""
+    runs = []
+    for label, spec in r1_entries(["ticket:0", "ticket:4750", "park", "stp:37850"]):
+        runs += r1_phase_cells("e13", label, spec)
+        for quota, n in ((None, E7_REF_RUNS), (400, E7_RUNS), (200, E7_RUNS)):
+            for r in range(n):
+                runs.append(r1_throttled_run("e13", label, spec, 10000, quota, r))
+    return runs
+
+
+def e14():
+    """Throttle detector v2 (H8): the full E7 matrix for ta2, ta, park, stp:37850, spin."""
+    runs = []
+    for label, spec in r1_entries(["ta2", "ta", "park", "stp:37850", "spin"]):
+        for h in E7_HOLDS:
+            for quota, n in [(q, E7_RUNS) for q in E7_QUOTAS] + [(None, E7_REF_RUNS)]:
+                for r in range(n):
+                    runs.append(r1_throttled_run("e14", label, spec, h, quota, r))
+    return runs
+
+
+def e15():
+    """Idle-state sensitivity (exploratory): the 12 unloaded E1 conditions, 3 runs. Needs cpuidle
+    states disabled (root); run only through scripts/revision1_root.sh."""
+    runs = [r for r in e1() if not r["meta"]["load"]]
+    for r in runs:
+        r["id"] = "e15_" + r["id"]
+        r["meta"]["confirmatory"] = False
+    return runs
+
+
+def e16_commands():
+    """[(label, spec, bench args)] for the barging trace: one S1 T = 8 run each, seed 1.
+    Executed under `perf sched record` by scripts/revision1_root.sh (root)."""
+    out = []
+    for label, spec in r1_entries(["park", "stp:37850", "ada", "ticket:4750"]):
+        run = with_spec(phase_run("e16", "S1", label, 8, 0), label, spec)
+        out.append((label, spec, run["args"]))
+    return out
+
+
+def e17():
+    """Turbo-off robustness (exploratory, optional): E6 S1 T = 16 and R1 T = 16, 5 runs each.
+    Registered only with FL_E17=1; requires cpufreq/boost = 0 (set by the user, root)."""
+    runs = []
+    for label, spec in r1_entries(["ada", "stp:37850", "spin", "stpb:37850"]):
+        for r in range(R1_RUNS_STEADY):
+            runs.append(with_spec(phase_run("e17", "S1", label, 16, r), label, spec))
+            runs.append(with_spec(random_run("e17", label, 16, r), label, spec))
+    return runs
+
+
+def estimate_s(run):
+    """Estimated wall time of one run in seconds (warm-up + measured span + 0.35 s overhead; the
+    overhead is calibrated on the E6/E7/E9 sessions, which averaged 4.5 / 2.5 / 2.5 s per run)."""
+    a = [str(x) for x in run["args"]]
+    if run["tool"] == "wakebench":   # samples x (idle time + wake round trip)
+        return float(a[a.index("--samples") + 1]) * (float(a[a.index("--idle-us") + 1]) + 10) / 1e6 + 1.0
+    ms = 0.0
+    if "--duration-ms" in a:
+        ms += float(a[a.index("--duration-ms") + 1])
+    ms += sum(float(a[i + 1].split(":")[3]) for i, x in enumerate(a) if x == "--phase")
+    if "--warmup-ms" in a:
+        ms += float(a[a.index("--warmup-ms") + 1])
+    return ms / 1000.0 + 0.35
+
+
 EXPERIMENTS = {"e1": e1, "e2": e2, "e3": e3, "e4": e4, "e5": e5,
-               "t3": t3, "e6": e6, "e7": e7, "e8": e8, "e9": e9, "e10": e10}
+               "t3": t3, "e6": e6, "e7": e7, "e8": e8, "e9": e9, "e10": e10,
+               "e11": e11, "e12": e12, "e13": e13, "e14": e14, "e15": e15}
+import os  # noqa: E402
+if os.environ.get("FL_E17") == "1":
+    EXPERIMENTS["e17"] = e17
+
+REVISION_EXPECTED = {"e11": 210, "e12": 540, "e13": 340, "e14": 250, "e15": 36, "e17": 40}
+
+
+def _main(argv):
+    """python3 scripts/experiments.py [counts]   run counts and estimated durations of E11-E17
+       python3 scripts/experiments.py e16-args   one line per E16 run: label<TAB>quoted bench args"""
+    import shlex
+    if argv and argv[0] == "e16-args":
+        for label, spec, args in e16_commands():
+            print(label.replace(":", "-") + "\t" + " ".join(shlex.quote(str(x)) for x in args))
+        return 0
+    bad = 0
+    total_s = total_n = 0
+    print(f"{'exp':5} {'runs':>5} {'expected':>8} {'est. min':>8}  tools")
+    for name, fn in [("e11", e11), ("e12", e12), ("e13", e13), ("e14", e14),
+                     ("e15", e15), ("e17", e17)]:
+        runs = fn()
+        ids = [r["id"] for r in runs]
+        assert len(ids) == len(set(ids)), f"{name}: duplicate run ids"
+        sec = sum(estimate_s(r) for r in runs)
+        tools = {}
+        for r in runs:
+            tools[r["tool"]] = tools.get(r["tool"], 0) + 1
+        exp_n = REVISION_EXPECTED[name]
+        flag = "" if len(runs) == exp_n else "  MISMATCH"
+        bad += len(runs) != exp_n
+        if name in ("e11", "e12", "e13", "e14"):
+            total_s += sec
+            total_n += len(runs)
+        print(f"{name:5} {len(runs):5d} {exp_n:8d} {sec / 60:8.1f}  {tools}{flag}")
+    print(f"e11-e14 total: {total_n} runs, estimated {total_s / 3600:.2f} h "
+          f"(E15 needs root, E16 = 4 traced runs, E17 optional)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(_main(sys.argv[1:]))
+
