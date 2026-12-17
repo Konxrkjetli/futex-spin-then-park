@@ -1,0 +1,23 @@
+# git log --oneline -15
+dbb76d5 revision 1: analysis of E11-E17
+e804537 revision 1 data
+6e22169 revision 1: experiment matrix E11-E17 and root script
+bf428fb prereg-v2: revision 1 hypotheses, experiments, analysis rules
+a0b67e8 docs: prereg-v2 section 5.11 draft (awaiting approval)
+3edc72d revision 1: stpb, ticket, ada ocap/bo, ta tdet=2, helper CPU time
+b446f32 revision 1: analyses of existing data (A1-A6)
+94b01bd revision 1: final report
+0a20924 docs: revision-1 machine facts and phase-0 test log
+5c416c8 docs: lab notebook, explainer book, README updates
+2d332ce docs: add lab notebook and Mount Fuji README artwork
+1739e80 docs: reorganise documentation, clean the repository root
+874680f docs: add comprehensive onboarding guide and record E10 experiment results
+7a3a20b E10 declared: wake-up latency under CPU quota (RQ1 throttling condition, exploratory)
+fd67d8d Phase 4: supplementary tests, figures 1-10, E9 (SQLite via shim), literature, report draft
+
+# git tag -n
+prereg-v2       prereg-v2: revision 1 hypotheses H5-H8, experiments E11-E17, analysis rules (section 5.11)
+prereg-v1-p3    Phase 3 parameters frozen (config/policy.json) before E6-E8 data
+prereg-v1       Pre-registration: hypotheses, definitions and matrix frozen before data (2026-10-14 22:35 IST)
+data-freeze-v2  data freeze v2: E11-E14 (E15/E16/E17 not run)
+data-freeze-v1  Data freeze: E1-E9, T3 raw data and all analysis outputs (3,356 runs)
