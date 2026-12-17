@@ -91,8 +91,13 @@ int pol_parse(const char *arg, struct policy_cfg *c)
         else if (!strcmp(kv, "theta") && c->ta && x > 0) c->theta = x;
         else if (!strcmp(kv, "hmin") && c->ta && x >= 1) c->hold_min = (int)x;
         else if (!strcmp(kv, "hmax") && c->ta && x >= 1) c->hold_max = (int)x;
+        else if (!strcmp(kv, "tdet") && c->ta && x == 2) c->tdet = 2;
+        else if (!strcmp(kv, "bo") && (x == 0 || x == 1)) c->bo = (int)x;
+        else if (!strcmp(kv, "ocap") && x > 0) c->ocap_ns = x;
         else return -1;
     }
+    if (c->ocap_ns > 0 && c->kind != POL_A)   /* checked last: base= may come after ocap= */
+        return -1;
     return c->hold_max >= c->hold_min ? 0 : -1;
 }
 
@@ -109,6 +114,12 @@ void pol_format(const struct policy_cfg *c, char *buf, size_t n)
     if (c->ta && k > 0 && (size_t)k < n)
         k += snprintf(buf + k, n - (size_t)k, ",\"poll_us\":%g,\"theta\":%g,\"hold_min\":%d,\"hold_max\":%d",
                       c->poll_us, c->theta, c->hold_min, c->hold_max);
+    if (c->ta && c->tdet && k > 0 && (size_t)k < n)
+        k += snprintf(buf + k, n - (size_t)k, ",\"tdet\":%d", c->tdet);
+    if (c->bo && k > 0 && (size_t)k < n)
+        k += snprintf(buf + k, n - (size_t)k, ",\"bo\":%d", c->bo);
+    if (c->ocap_ns > 0 && k > 0 && (size_t)k < n)
+        k += snprintf(buf + k, n - (size_t)k, ",\"ocap_ns\":%g", c->ocap_ns);
     if (k > 0 && (size_t)k < n)
         snprintf(buf + k, n - (size_t)k, "}");
 }
@@ -153,6 +164,7 @@ void pol_init(struct pol_state *s, const struct policy_cfg *c, const void *owner
     }
     double b = fmin(c->beta * s->w_hat, c->arms_ns[K - 1]);
     s->budget_tsc = ns_to_tsc(b);
+    s->ocap_tsc = c->ocap_ns > 0 ? ns_to_tsc(c->ocap_ns) : 0;
     for (int i = 0; i < K; i++)
         s->arm_tsc[i] = ns_to_tsc(c->arms_ns[i]);
     s->rng = ((uint64_t)(uintptr_t)s ^ tsc_now()) | 1;

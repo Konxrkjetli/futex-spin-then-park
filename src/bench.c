@@ -279,7 +279,8 @@ static void usage(FILE *f)
 {
     fprintf(f,
 "usage: bench --lock SPEC [options]\n"
-"  --lock SPEC          park | spin | stp:<ns> | pthread | pthread-adaptive | none |\n"
+"  --lock SPEC          park | spin | stp:<ns> | stpb:<ns> | ticket:<ns> | pthread |\n"
+"                       pthread-adaptive | none |\n"
 "                       ada[:k=v,..] | hedge[:k=v,..] | exp3[:k=v,..] | ta[:k=v,..]\n"
 "  --threads N          worker threads (default 4)\n"
 "  --hold-ns X          critical-section work per acquisition (default 1000)\n"
@@ -503,6 +504,7 @@ int main(int argc, char **argv)
         lst.spin_tsc += ts[i].lst.spin_tsc;
         lst.budget_tsc += ts[i].lst.budget_tsc;
         lst.forced += ts[i].lst.forced;
+        lst.capped += ts[i].lst.capped;
         lst.wake_n += ts[i].lst.wake_n;
         lst.wake_tsc += ts[i].lst.wake_tsc;
         lst.cost_real += ts[i].lst.cost_real;
@@ -551,9 +553,9 @@ int main(int argc, char **argv)
            (unsigned long long)lst.slow, (unsigned long long)lst.spin_acq,
            (unsigned long long)lst.parks, (unsigned long long)lst.wakes,
            tsc_to_ns(lst.spin_tsc) / 1e6);
-    printf("\"budget_mean_ns\":%.1f,\"forced\":%llu,\"wake_n\":%llu,\"wake_mean_ns\":%.1f,",
+    printf("\"budget_mean_ns\":%.1f,\"forced\":%llu,\"capped\":%llu,\"wake_n\":%llu,\"wake_mean_ns\":%.1f,",
            lst.slow ? tsc_to_ns(lst.budget_tsc) / (double)lst.slow : 0.0,
-           (unsigned long long)lst.forced, (unsigned long long)lst.wake_n,
+           (unsigned long long)lst.forced, (unsigned long long)lst.capped, (unsigned long long)lst.wake_n,
            lst.wake_n ? tsc_to_ns(lst.wake_tsc) / (double)lst.wake_n : 0.0);
     printf("\"arm_n\":[");
     for (int k = 0; k < POL_MAX_ARMS; k++)

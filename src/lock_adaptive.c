@@ -9,6 +9,15 @@
  *   ta      throttle-aware: a base policy (ada or hedge) whose budget is
  *           forced to 0 while cgroup CPU throttling is recent or imminent
  *
+ * Revision-1 options (off by default, which leaves the code path as it was):
+ *   bo=1      the spin loop is test-and-test-and-set with capped exponential
+ *             back-off (as in lock_spin.c) instead of one pause per poll
+ *   ocap=<ns> (Policy A) while spinners + holder exceed the usable CPUs, the
+ *             spin budget is capped at <ns>. `nwait` counts the threads that
+ *             are inside their spin phase; it is touched only when ocap > 0
+ *   tdet=2    (ta) "imminent" = CPU used since the start of the current quota
+ *             period >= theta x quota (period starts seen via nr_periods)
+ *
  * Differences from the static lock, all off the uncontended fast path:
  * - Slow path: the policy picks the budget (a TLS load for ada; one random
  *   draw over K arms for hedge/exp3) and the outcome is recorded.
@@ -21,6 +30,7 @@
 #include <errno.h>
 #include <math.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdalign.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -42,6 +52,8 @@ struct ada_lock {
     alignas(CACHELINE) _Atomic uint64_t park_until;   /* ta: park mode until this TSC */
     alignas(PAD_BYTES) struct policy_cfg cfg;         /* read-only after init */
     struct ta_helper *ta;
+    uint32_t ncpu;                                    /* usable CPUs, for ocap */
+    alignas(PAD_BYTES) _Atomic uint32_t nwait;        /* threads in their spin phase (ocap > 0 only) */
 };
 
 /* Per-thread policy state for the lock this thread last contended on. */
@@ -69,6 +81,18 @@ static void ada_lock(void *p)
         arm = s->cfg.kind == POL_A ? -1 : 0;   /* arms_ns[0] == 0 */
         lk_stats.forced++;
     }
+    /* Oversubscription cap: more spinners (me included) than CPUs means some
+     * of them are not running and the holder or a woken waiter may be starved
+     * of a CPU, so spinning long is pointless. Counts only threads that spin. */
+    bool counted = false;
+    if (unlikely(s->ocap_tsc) && budget) {
+        uint32_t n = atomic_fetch_add_explicit(&l->nwait, 1, memory_order_relaxed) + 1;
+        counted = true;
+        if (n >= l->ncpu && budget > s->ocap_tsc) {
+            budget = s->ocap_tsc;
+            lk_stats.capped++;
+        }
+    }
     lk_stats.budget_tsc += budget;
     if (arm >= 0)
         lk_stats.arm_n[arm]++;
@@ -81,23 +105,54 @@ static void ada_lock(void *p)
 
     if (budget) {
         uint64_t now, deadline = t0 + budget;
-        do {
-            cpu_relax();
-            c = atomic_load_explicit(&l->word, memory_order_relaxed);
-            if (c == 0 &&
-                atomic_compare_exchange_weak_explicit(&l->word, &c, 1,
-                                                      memory_order_acquire,
-                                                      memory_order_relaxed)) {
+        if (likely(!s->cfg.bo)) {
+            do {
+                cpu_relax();
+                c = atomic_load_explicit(&l->word, memory_order_relaxed);
+                if (c == 0 &&
+                    atomic_compare_exchange_weak_explicit(&l->word, &c, 1,
+                                                          memory_order_acquire,
+                                                          memory_order_relaxed)) {
+                    now = tsc_now();
+                    lk_stats.spin_acq++;
+                    lk_stats.spin_tsc += now - t0;
+                    o->w_ns = tsc_to_ns(now - t0);
+                    s->pending = true;
+                    if (unlikely(counted))
+                        atomic_fetch_sub_explicit(&l->nwait, 1, memory_order_relaxed);
+                    return;
+                }
                 now = tsc_now();
-                lk_stats.spin_acq++;
-                lk_stats.spin_tsc += now - t0;
-                o->w_ns = tsc_to_ns(now - t0);
-                s->pending = true;
-                return;
+            } while (now < deadline);
+        } else {
+            unsigned backoff = 1;
+            for (;;) {
+                c = atomic_load_explicit(&l->word, memory_order_relaxed);
+                if (c == 0 &&
+                    atomic_compare_exchange_weak_explicit(&l->word, &c, 1,
+                                                          memory_order_acquire,
+                                                          memory_order_relaxed)) {
+                    now = tsc_now();
+                    lk_stats.spin_acq++;
+                    lk_stats.spin_tsc += now - t0;
+                    o->w_ns = tsc_to_ns(now - t0);
+                    s->pending = true;
+                    if (unlikely(counted))
+                        atomic_fetch_sub_explicit(&l->nwait, 1, memory_order_relaxed);
+                    return;
+                }
+                for (unsigned i = 0; i < backoff; i++)
+                    cpu_relax();
+                if (backoff < FL_BACKOFF_MAX)
+                    backoff <<= 1;
+                now = tsc_now();
+                if (now >= deadline)
+                    break;
             }
-            now = tsc_now();
-        } while (now < deadline);
+        }
         lk_stats.spin_tsc += now - t0;
+        if (unlikely(counted))
+            atomic_fetch_sub_explicit(&l->nwait, 1, memory_order_relaxed);
     }
 
     /* Park, as in lock_futex.c, noting the release that let us in. */
@@ -192,6 +247,8 @@ static void *ta_main(void *arg)
     int hold = cfg->hold_min, fd = -1;
     struct cg_stat prev = { 0 }, cur;
     bool have_prev = false;
+    long long period_usage0 = 0;   /* tdet=2: usage_usec when the current quota period was first seen */
+    bool have_period = false;
 
     while (!atomic_load_explicit(&h->stop, memory_order_relaxed)) {
         if (quota <= 0) {
@@ -210,6 +267,7 @@ static void *ta_main(void *arg)
             atomic_store(&h->quota_us, quota);
             atomic_store(&h->period_us, period);
             have_prev = false;
+            have_period = false;
         }
         sleep_ns(cfg->poll_us * 1e3);
         if (cg_read_stat_fd(fd, &cur) != 0)
@@ -222,7 +280,19 @@ static void *ta_main(void *arg)
             const double dt_us = tsc_to_ns(now - prev_t) / 1e3;
             const double rate = (double)(cur.usage_usec - prev.usage_usec) / dt_us;
             const bool event = cur.nr_throttled > prev.nr_throttled;
-            const bool soon = rate >= cfg->theta * (double)quota / (double)period;
+            bool soon;
+            if (cfg->tdet == 2) {
+                /* A new period began since the last poll: count its usage from
+                 * this poll on (this undercounts by under one poll interval,
+                 * so it can only delay a trigger, never cause a false one). */
+                if (cur.nr_periods != prev.nr_periods) {
+                    period_usage0 = cur.usage_usec;
+                    have_period = true;
+                }
+                soon = have_period && (double)(cur.usage_usec - period_usage0) >= cfg->theta * (double)quota;
+            } else {
+                soon = rate >= cfg->theta * (double)quota / (double)period;
+            }
             if (event || soon) {
                 if (now < until) {
                     if (now + (uint64_t)hold * period_tsc > until)
@@ -261,6 +331,9 @@ static void ada_init(void *p, const struct lock_params *lp)
     atomic_init(&l->park_until, 0);
     l->cfg = lp->pol;
     l->ta = NULL;
+    atomic_init(&l->nwait, 0);
+    cpu_set_t set;
+    l->ncpu = sched_getaffinity(0, sizeof set, &set) == 0 ? (uint32_t)CPU_COUNT(&set) : 1;
     if (!l->cfg.ta)
         return;
     struct ta_helper *h = calloc(1, sizeof *h);
@@ -294,14 +367,20 @@ static void ada_report(void *p, FILE *f)
     fprintf(f, "{\"policy\":%s", buf);
     if (l->ta) {
         struct ta_helper *h = l->ta;
+        /* CPU time the helper thread itself has used (it is alive until destroy). */
+        double helper_cpu_ms = -1;
+        clockid_t cid;
+        struct timespec cts;
+        if (pthread_getcpuclockid(h->th, &cid) == 0 && clock_gettime(cid, &cts) == 0)
+            helper_cpu_ms = (double)cts.tv_sec * 1e3 + (double)cts.tv_nsec / 1e6;
         fprintf(f, ",\"ta\":{\"quota_us\":%lld,\"period_us\":%lld,\"polls\":%llu,\"triggers\":%llu,"
                 "\"throttle_events\":%llu,\"imminent\":%llu,\"backoffs\":%llu,\"hold_peak\":%llu,"
-                "\"park_ms\":%.1f}",
+                "\"park_ms\":%.1f,\"helper_cpu_ms\":%.3f}",
                 atomic_load(&h->quota_us), atomic_load(&h->period_us),
                 (unsigned long long)atomic_load(&h->polls), (unsigned long long)atomic_load(&h->triggers),
                 (unsigned long long)atomic_load(&h->events), (unsigned long long)atomic_load(&h->imminent),
                 (unsigned long long)atomic_load(&h->backoffs), (unsigned long long)atomic_load(&h->hold_peak),
-                tsc_to_ns(atomic_load(&h->park_tsc)) / 1e6);
+                tsc_to_ns(atomic_load(&h->park_tsc)) / 1e6, helper_cpu_ms);
     }
     fputc('}', f);
 }

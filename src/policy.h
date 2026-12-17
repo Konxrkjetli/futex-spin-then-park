@@ -50,11 +50,16 @@ struct policy_cfg {
     double window;      /* discount horizon N, in slow-path acquisitions */
     int narms;
     double arms_ns[POL_MAX_ARMS];   /* ascending, arms_ns[0] == 0 */
+    /* Revision-1 options, all off (0) by default, which leaves the lock exactly
+     * as it was before they existed. */
+    int bo;             /* 1: spin with test-and-test-and-set + capped exponential back-off */
+    double ocap_ns;     /* > 0 (Policy A only): spin budget cap while spinners + holder > CPUs */
     /* throttle-aware variant (lock "ta") */
     bool ta;
     double poll_us;     /* cpu.stat poll interval while a quota is set */
     double theta;       /* "imminent" when usage rate >= theta * quota */
     int hold_min, hold_max;   /* park-mode hold-off, in quota periods */
+    int tdet;           /* 2: "imminent" = usage in the current quota period >= theta * quota */
 };
 
 /* What one slow-path acquisition observed; applied after the unlock. */
@@ -73,6 +78,7 @@ struct pol_state {
     double w_hat;               /* wake-latency estimate, ns */
     double eta, explore, gamma;
     uint64_t budget_tsc;        /* ada: current budget */
+    uint64_t ocap_tsc;          /* cfg.ocap_ns in TSC ticks, 0 = no cap */
     uint64_t arm_tsc[POL_MAX_ARMS];
     double L[POL_MAX_ARMS];     /* discounted cumulative (estimated) cost */
     double p[POL_MAX_ARMS], cdf[POL_MAX_ARMS];
@@ -84,7 +90,8 @@ struct pol_state {
 
 void pol_default(struct policy_cfg *c, enum pol_kind kind);
 /* Parses "key=value,..." (keys: beta w0 alpha wcap window arms base poll
- * theta hmin hmax; arms are '/'-separated ns). Returns 0 or -1. */
+ * theta hmin hmax tdet bo ocap; arms are '/'-separated ns; tdet needs ta,
+ * ocap needs Policy A). Returns 0 or -1. */
 int pol_parse(const char *arg, struct policy_cfg *c);
 /* JSON object describing the configuration. */
 void pol_format(const struct policy_cfg *c, char *buf, size_t n);

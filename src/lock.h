@@ -6,6 +6,11 @@
 
 #include "policy.h"
 
+/* Upper bound on pause instructions between polls in the spin loops that use
+ * capped exponential back-off (stpb, ada with bo=1). Keep equal to
+ * SPIN_BACKOFF_MAX in lock_spin.c, whose loop they are meant to match. */
+#define FL_BACKOFF_MAX 16
+
 /* Common lock interface. Every lock is used through these function pointers,
  * so the harness is lock-agnostic and every lock pays the same (predictable)
  * indirect-call cost. */
@@ -42,6 +47,7 @@ struct lock_tstats {
     /* Adaptive locks only (zero for the others). */
     uint64_t budget_tsc; /* sum of the spin budgets chosen on the slow path */
     uint64_t forced;     /* slow paths forced to budget 0 by throttle detection */
+    uint64_t capped;     /* slow paths whose budget the oversubscription cap (ocap) lowered */
     uint64_t wake_n;     /* wake-latency samples taken inside the lock */
     uint64_t wake_tsc;   /* their sum */
     uint64_t arm_n[POL_MAX_ARMS];   /* times each arm was used */
@@ -50,7 +56,7 @@ struct lock_tstats {
 };
 extern __thread struct lock_tstats lk_stats;
 
-/* Spec: park | spin | stp:<ns> | pthread | pthread-adaptive | none
+/* Spec: park | spin | stp:<ns> | stpb:<ns> | ticket:<ns> | pthread | pthread-adaptive | none
  *       | ada[:k=v,...] | hedge[:k=v,...] | exp3[:k=v,...] | ta[:k=v,...] */
 const struct lock_ops *lock_lookup(const char *spec, struct lock_params *p);
 void *lock_create(const struct lock_ops *ops, const struct lock_params *p);

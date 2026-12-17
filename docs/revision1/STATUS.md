@@ -9,6 +9,7 @@ One entry per phase (date, phase, commit, result). Specification:
 | 2026-12-16 | 1, step 0: housekeeping | `0a20924` | DONE. Root-disk UUID redacted in `machine.md`; "Comparison with first study" section added (first study: kernel 7.2.5-3, governor `performance`, EPP `performance`, boost 1; now: 7.2.8-9, `powersave`, `power`, boost 1); `docs/revision1/` committed. |
 | 2026-12-16 | 1, steps 1–8: apply, review and test the patch | none | **FAILED (blocked).** `revision1-draft.patch` does not exist in the repository root, anywhere in the repository, or anywhere under the home directory. Nothing to apply; no lock code changed (hard rule 3 forbids writing it independently). |
 | 2026-12-16 | 2–7 | none | **SKIPPED**, as the unattended-run policy requires: Phase 1 did not pass, so the run went straight to the final report. No `prereg-v2` tag, no new experiment data, no `data-freeze-v2` tag, no zip. |
+| 2026-12-17 | 1, steps 1-8: apply, review and test the patch (supersedes the 2026-12-16 "FAILED (blocked)" row) | this commit | **DONE.** `revision1-draft.patch` is a **RECONSTRUCTION** from the spec (original lost), md5 `a67da07e4a987425a42090fc44744729`; applied unchanged (no review fixes needed). Build: 0 warnings. `test_locks` 63/63, TSan 63/63 with 0 warnings, shim (incl. `ticket:4750`, `ada:beta=8,ocap=2350`) OK, quota test 3/3. Details: `code-review.md`. Governor `powersave`/EPP `power` NOT changed; overhead numbers carry that caveat. |
 | 2026-12-16 | 5: analyses A1–A6 on existing data | this commit | **DONE.** See the notes below. |
 
 ## Phase 5 notes (2026-12-16)
@@ -52,3 +53,19 @@ unless the analysis rules change. Before resuming:
 1. Put `revision1-draft.patch` and the full `REVISION_PROMPTS.md` (323 lines)
    in the repository root. Both stay untracked.
 2. Note that `docs/REVISION_PROMPTS.md` in the repository is an empty file.
+
+## Phase 1 notes (2026-12-17)
+
+- **Patch provenance.** Reconstructed from `REVISION_PROMPTS.md` (same five features, same ten
+  files), not byte-identical to the lost original. md5 `a67da07e4a987425a42090fc44744729`.
+  The patch file and `REVISION_PROMPTS.md` stay untracked.
+- **Findings carried forward** (VERIFIED unless marked; details in `code-review.md`):
+  1. `ocap` fired on 0.0 % of slow paths in pinned T=32 steady runs with think time (65 of
+     2.5 M at hold 100 ns, 0 at 1 us and 10 us), so H6's cap part may be near-inert (INFERENCE).
+  2. `ticket:<ns>` at T >= 8 is convoy-bound (about 5 us/op, one wake per op) unless the budget
+     covers the queue wait: inherent to FIFO + parking, not a bug.
+  3. Default `ada` slow path has about 4 extra predictable branches (spec allowed 1); the spin
+     loop and fast path are unchanged. Judged acceptable.
+  4. `tdet=2` can be stale after an idle gap (the kernel stops counting periods while idle).
+  5. `helper_cpu_ms` is about 28-33 ms per 3.2 s (about 1 % of one CPU) at a 1 ms poll.
+- **Not run:** no experiment data created; nothing under `results/` touched.

@@ -6,7 +6,8 @@
 
 __thread struct lock_tstats lk_stats;
 
-extern const struct lock_ops park_ops, stp_ops, spin_ops, pthread_ops, pthread_adaptive_ops;
+extern const struct lock_ops park_ops, stp_ops, stpb_ops, spin_ops, pthread_ops, pthread_adaptive_ops;
+extern const struct lock_ops ticket_ops;
 extern const struct lock_ops ada_ops, hedge_ops, exp3_ops, ta_ops;
 
 /* No-op lock: harness baseline for single-thread runs only. */
@@ -18,7 +19,7 @@ static const struct lock_ops none_ops = {
 };
 
 static const struct lock_ops *const registry[] = {
-    &park_ops, &spin_ops, &stp_ops, &pthread_ops, &pthread_adaptive_ops, &none_ops,
+    &park_ops, &spin_ops, &stp_ops, &stpb_ops, &ticket_ops, &pthread_ops, &pthread_adaptive_ops, &none_ops,
     &ada_ops, &hedge_ops, &exp3_ops, &ta_ops,
 };
 #define NLOCKS (sizeof registry / sizeof registry[0])

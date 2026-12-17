@@ -9,6 +9,10 @@
  * park:      spin budget 0, a contended waiter parks immediately.
  * stp:<ns>:  a contended waiter spins up to <ns> nanoseconds (measured on the
  *            TSC, not in iterations) trying to grab the lock, then parks.
+ * stpb:<ns>: the same, except that the spin loop is the one of lock_spin.c:
+ *            test-and-test-and-set with capped exponential back-off. It
+ *            isolates how much of a spin-then-park lock's behaviour comes from
+ *            its spin loop rather than from parking.
  *
  * A spinner that wins takes the word 0 -> 1 even if sleepers exist. That is
  * safe: the unlock that produced 0 already woke one sleeper, and that sleeper
@@ -81,6 +85,54 @@ static void flock_lock(void *p)
     }
 }
 
+/* stpb: identical to flock_lock except for the spin loop. Between two polls of
+ * the word a waiter pauses `backoff` times, doubling up to FL_BACKOFF_MAX; the
+ * deadline is checked once per poll, so a wait can overshoot its budget by one
+ * back-off (about 230 ns at the cap). */
+static void flock_lock_bo(void *p)
+{
+    struct futex_lock *l = p;
+    uint32_t c = 0;
+
+    if (likely(atomic_compare_exchange_strong_explicit(&l->word, &c, 1,
+                                                       memory_order_acquire,
+                                                       memory_order_relaxed)))
+        return;
+    lk_stats.slow++;
+
+    if (l->budget_tsc) {
+        uint64_t t0 = tsc_now(), now, deadline = t0 + l->budget_tsc;
+        unsigned backoff = 1;
+        for (;;) {
+            c = atomic_load_explicit(&l->word, memory_order_relaxed);
+            if (c == 0 &&
+                atomic_compare_exchange_weak_explicit(&l->word, &c, 1,
+                                                      memory_order_acquire,
+                                                      memory_order_relaxed)) {
+                lk_stats.spin_acq++;
+                lk_stats.spin_tsc += tsc_now() - t0;
+                return;
+            }
+            for (unsigned i = 0; i < backoff; i++)
+                cpu_relax();
+            if (backoff < FL_BACKOFF_MAX)
+                backoff <<= 1;
+            now = tsc_now();
+            if (now >= deadline)
+                break;
+        }
+        lk_stats.spin_tsc += now - t0;
+    }
+
+    /* Park: unchanged from flock_lock. */
+    c = atomic_exchange_explicit(&l->word, 2, memory_order_acquire);
+    while (c != 0) {
+        lk_stats.parks++;
+        futex_wait(&l->word, 2);
+        c = atomic_exchange_explicit(&l->word, 2, memory_order_acquire);
+    }
+}
+
 static void flock_unlock(void *p)
 {
     struct futex_lock *l = p;
@@ -101,4 +153,9 @@ const struct lock_ops park_ops = {
 const struct lock_ops stp_ops = {
     .name = "stp", .arg_name = "spin_ns", .size = sizeof(struct futex_lock),
     .init = stp_init, .lock = flock_lock, .unlock = flock_unlock,
+};
+
+const struct lock_ops stpb_ops = {
+    .name = "stpb", .arg_name = "spin_ns", .size = sizeof(struct futex_lock),
+    .init = stp_init, .lock = flock_lock_bo, .unlock = flock_unlock,
 };
