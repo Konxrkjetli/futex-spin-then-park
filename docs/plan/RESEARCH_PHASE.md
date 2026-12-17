@@ -450,6 +450,179 @@ it. E10 is **exploratory** and has no hypothesis.
 - Smoke check before this declaration (not data): 500 samples with the hog at
   50% quota. The group was throttled in 13 of 14 periods and p99 was 50 ms.
 
+### 5.11 Revision 1 (prereg-v2) (written 2026-12-17, before any E11-E17 data)
+
+This section answers the peer-review round on the first study (`prereg-v1`,
+`prereg-v1-p3`, `data-freeze-v1`). It adds experiments, locks and hypotheses H5-H8. It
+changes **no** threshold, workload, definition or verdict rule of `prereg-v1`/§5.8 and does not
+re-open H1-H4. It is committed and tagged `prereg-v2` before any E11-E17 data exists. The
+machine is the same laptop as in the first study; **generality is not claimed.**
+
+**A. Why (reviewer points answered).**
+1. *Spin-loop confound.* `stp` spins with one `pause` per poll; the `spin` lock uses
+   test-and-test-and-set with capped exponential back-off. Differences between the two may come
+   from the loop, not from parking. → E11.
+2. *Policy A vs a fixed 38 µs budget.* Does the adaptive budget add anything over `stp:37850`? → E12
+   (and the exploratory analysis A1 on existing data).
+3. *Oversubscription-aware baseline.* Is Policy A's weakness at T=32 an oversubscription effect
+   that a simple cap removes? → E12.
+4. *A fair baseline.* A FIFO lock cannot barge, so it separates barging from parking. → E13.
+5. *Throttle-detector fix.* The first detector compares a 1 ms usage rate with the quota rate; a
+   period-aware detector compares usage within the current quota period. → E14.
+6. *Idle-state sensitivity.* The 11x wake-up spread in E1 may come from deep C-states. → E15
+   (exploratory, root).
+7. *Barging mechanism.* The starvation explanation (releaser re-acquires before the woken waiter
+   runs) was inferred, not observed. → E16 (exploratory, root).
+8. *Turbo.* Boost stayed on in the first study. → E17 (exploratory, optional).
+
+**B. New locks (code: commit `3edc72d` on branch `revision-1`).** The first-study code paths
+(`stp`, `park`, `spin`, and the defaults of `ada`/`hedge`/`ta`) are unchanged, except that the
+reviewed patch adds options that are off by default. Provenance: the patch
+(`revision1-draft.patch`) was reconstructed from the specification after the original draft was
+lost (md5 `a67da07e4a987425a42090fc44744729`); it was reviewed and tested before any data
+(`docs/revision1/code-review.md`) and applied unchanged. Costs and behaviour of the default
+`ada` path are in that file (about four extra predictable branches per slow path, spin loop
+unchanged).
+
+| Lock | Spec | Definition |
+|---|---|---|
+| `stpb:<ns>` | `stpb:9450`, `stpb:37850` | `stp` with the spin loop of `lock_spin.c`: test-and-test-and-set, back-off 1, 2, 4, 8, 16 pauses (cap 16), deadline checked once per poll |
+| `ticket:<ns>` | `ticket:0`, `ticket:4750` | FIFO ticket lock: spin up to `<ns>` on the TSC, then park with a futex bitset keyed by ticket; `ticket:0` parks at once |
+| `ada` option `bo=1` | `ada:beta=8,bo=1` | Policy A with the `lock_spin.c` back-off loop in the spin phase |
+| `ada` option `ocap=<ns>` | `ada:beta=8,ocap=2350` | Policy A: while (spinners including me) ≥ usable CPUs (`sched_getaffinity` of the lock's creator), the spin budget is capped at `ocap` ns. Only spinners are counted |
+| `ta` option `tdet=2` | `ta:base=ada,beta=8,tdet=2` | "imminent" = CPU used since the start of the current quota period (period starts detected by `nr_periods` increments) ≥ θ × quota |
+
+Fixed parameters, **not tuned**: `ocap` = 2350 ns (= b1 = ½ × the E1 reference median 4728.9 ns,
+rounded to 50 ns); `ta2` = `ta` with `base=ada`, β = 8, θ = 0.9, poll 1 ms, hold 1-64 periods,
+`tdet=2` (the frozen `ta` parameters plus `tdet=2`). All specs append their option string to
+`policy_spec(...)` (the frozen `w0`, arms, window, alpha, wcap).
+
+Labels used in files: `ada-b1` = `policy_spec("ada", 1)`; `ada` = `policy_spec("ada", 8)`
+(frozen); `ada-bo` = frozen + `,bo=1`; `ada-ocap` = frozen + `,ocap=2350`; `ada-ocap-bo` =
+frozen + `,ocap=2350,bo=1`; `ta2` = `policy_spec("ta", 8, base="ada", ta=TA_PARAMS)` + `,tdet=2`.
+
+**C. Experiments.** All pinned (cores-first), think time 1 µs unless stated, 200 ms warm-up,
+10 ms windows, same harness, runs of all locks interleaved within one experiment in one seeded
+random order, one session each.
+
+| ID | Locks | Workloads (runs) | Runs |
+|---|---|---|---|
+| **E11** spin loop | `spin`, `stp:9450`, `stp:37850`, `stpb:9450`, `stpb:37850`, `ada`, `ada-bo` | S1 at T = 8 and 16 (10 each, as E4); steady hold 100 ns and 1 µs at T = 16 (5 each, 2 s) | 7 × 30 = **210** |
+| **E12** Policy A ablation | `ada-b1`, `ada` (frozen), `ada-ocap`, `ada-ocap-bo`, `stp:37850`, `stp:2350` | the six E6 workloads: S1, S2, R1 × T ∈ {8, 16} (10 each); steady T = 32 at holds 100 ns, 1, 10, 50 µs (5 each, 2 s); SQLite through the shim (E9 pattern) at T = 16 and 32 (5 each) | 6 × 90 = **540** |
+| **E13** fair baseline | `ticket:0`, `ticket:4750`, `park`, `stp:37850` | the six E6 workloads (10 each); E7 cases hold 10 µs at quota none (5), 400% (10), 200% (10), T = 16, period 100 ms | 4 × 85 = **340** |
+| **E14** throttle detector v2 | `ta2`, `ta` (frozen), `park`, `stp:37850`, `spin` | the full E7 matrix: holds 1 and 10 µs × quota 200%, 400% (10 each); × quota none (5 each) | 5 × 50 = **250** |
+| **E15** idle-state sensitivity (exploratory) | the E1 wake-up benchmark | the 12 unloaded E1 conditions with every cpuidle state whose exit latency is above 1 µs disabled; 3 runs. Root, run by the user | 36 |
+| **E16** barging trace (exploratory) | `park`, `stp:37850`, `ada` (frozen), `ticket:4750` | one S1 T = 8 run each under `perf sched record`. Root, run by the user | 4 |
+| **E17** turbo off (exploratory, optional) | `ada`, `stp:37850`, `spin`, `stpb:37850` | E6 S1 T = 16 and R1 T = 16, 5 runs each, `cpufreq/boost` = 0 | 4 × 10 = 40 |
+
+E7-style cells use the E7 launcher (one systemd transient scope per run,
+`CPUQuota` and `CPUQuotaPeriodSec=100ms`); the no-quota cells use a scope without a quota.
+Every run's counter check must pass; invalid runs are re-run and counted (§5.6).
+
+**Run totals (fixed here, decision of 2026-12-17):** E11 = 210, E12 = 540, E13 = 340, E14 = 250
+runs, as the matrix above is written. Any other totals quoted elsewhere (for example "about 390,
+240, 150") are stale estimates and are not the plan. If a generated matrix differs from these
+totals, the run is stopped and reported, not adjusted.
+
+**D. Hypotheses** (all confirmatory; thresholds fixed here; interval rule of §6.1 and C1/C2).
+
+- **H5 (E11, spin-loop confound).** *In the 100 ns phases of S1 at T = 16, `stpb:37850` reaches
+  ≥ 0.95 × the throughput of `spin`.*
+  - Span: the non-transition portions of both 100 ns phases of S1 at T = 16, taken together
+    (throughput per run = ops in the span / span duration, mean over runs, as C2).
+  - Justification of 0.95: if the loop is the cause of the gap between `stp` and `spin`, then giving `stp` the
+    `spin` loop should close it almost fully; a 5% margin allows for run-to-run drift that the
+    interleaved design only partly removes and is tighter than H3's 0.85, because this is a
+    mechanism test, not a "good enough" test. Supported if the point estimate is ≥ 0.95 and the
+    95% interval does not contain 0.95; refuted if < 0.95 under the same interval condition;
+    otherwise inconclusive (§6.1).
+  - Sensitivity (not the verdict): each 100 ns phase separately; reported with both results.
+- **H6 (E12, Policy A with the cap).** *(i) On the four steady T = 32 cells (holds 100 ns,
+  1, 10, 50 µs), `ada-ocap` reaches ≥ 0.95 × the best of {`stp:2350`, `stp:37850`} in every cell; and
+  (ii) on the six E6 workloads its throughput is within 0.98-1.02 × that of plain `ada`.*
+  - "The best of" = the higher of the two locks' mean throughput in that cell. Each part is judged
+    by the C1 AND rule (met in every cell; not met if any cell is not met; inconclusive
+    otherwise). The ratio in (ii) is per workload, and a cell meets (ii) if its point estimate is in
+    [0.98, 1.02] and its interval lies inside [0.98, 1.02].
+  - Justification: 0.95 asks whether the cap lets Policy A match the best of the two fixed
+    short/long budgets at oversubscription, with a 5% margin as in H5. 0.98-1.02 is a narrow "no harm"
+    band: where there is no oversubscription the cap should not change behaviour, so a change of
+    more than 2% in either direction counts as an effect. (Its width is a judgement; it was not
+    checked against the harness's session-to-session drift, which the analysis can report.)
+  - Supported if both parts hold, **partially supported if exactly one part holds**, refuted if
+    neither.
+- **H7 (E13, fair baseline).** *`ticket:0` and `ticket:4750` have zero runs with a starved thread on
+  every E13 workload.*
+  - Starved = the existing definition of `scripts/analyze.py`: in some non-transition phase of
+    the run an active thread completed zero acquisitions. Workloads: the six E6 workloads
+    and the three E7 cases.
+  - Justification: a FIFO lock serves tickets in order, so every waiter that has taken a ticket
+    is served within (queue length) hand-offs; zero starved runs is a deterministic prediction, and
+    a single starved run refutes it. No interval applies; the verdict is the count. Supported if
+    the count is 0 for both locks on every workload; refuted if any workload has ≥ 1;
+    there is no inconclusive state.
+- **H8 (E14, throttle detector v2).** *(a) `ta2` meets both H4 bounds in ≥ 3 of the 4
+  throttled cases (holds 1, 10 µs × quota 200%, 400%); and (b) in the hold 10 µs / quota 400%
+  case, `ta2` spends 0 ms in park mode in every run in which the group is never throttled.*
+  - H4 bounds as §5.6: (1) p99.9(`spin`) / p99.9(`ta2`) ≥ 2; (2) p99.9(`ta2`) ≤ 1.10 × the
+    lowest p99.9 among the static locks present in E14 (`park`, `stp:37850`, `spin`).
+  - Conjunct (b), literal reading: for each run of that case with `nr_throttled` delta = 0 over the
+    measured window, `park_ms` must be 0; it is vacuously satisfied by throttled runs. If no run in
+    that case was unthrottled, (b) is reported "untestable" and the verdict is decided on (a) and
+    marked as such. Alternative readings (a per-case mean of `park_ms`, or `park_ms` / duration
+    ≤ 1%) are shown as sensitivity rows only.
+  - Justification: 3 of 4 tolerates one case failing as the first study's `ta` did at hold 10 µs; (b)
+    tests the specific defect of the old detector, a trigger without throttling, which should vanish
+    when "imminent" is judged within the period.
+  - Supported if (a) and (b) hold; partially supported if one holds; refuted if neither.
+
+All other analyses of E11-E17 are exploratory and labelled so.
+
+**E. Analysis rules.** As §6.1 and C1/C2: the point estimate decides, a 95% bootstrap interval
+(2,000 resamples, runs resampled independently per lock) that contains the threshold makes the
+bound inconclusive. New for these experiments:
+- per-run quantiles (median and IQR across runs) next to the pooled quantiles;
+- throughput per core-second (mean throughput / mean `cpu_util`);
+- waiting-time-weighted p99 and worst-thread p99 as the primary *descriptive* tail metrics
+  for E12-E14 (the verdicts of H5-H8 use the metrics stated in D);
+- for the best static lock, a held-out split (select on runs 0-4 by the §5.6 rule, evaluate on runs
+  5-9) as a robustness view next to the C2 rule. It is reported, it does not change a verdict.
+- the share of slow paths capped (`capped` / `slow`) per workload for the `ocap` locks, and the
+  detector counters (`triggers`, `park_ms`, `helper_cpu_ms`) for `ta`/`ta2`.
+
+**F. Known deviations carried over.** Run counts below the planned 30; turbo on (E17 tests it);
+2,000 bootstrap resamples.
+
+Pilot observations made **before** this tag and **not** used to tune anything (`ocap` = 2350 ns and
+every threshold stay as written):
+- (a) In E12-like steady workloads (pinned, T = 32, think 1 µs) `ocap` = 2350 capped only 65 of
+  2.5 M slow paths at hold 100 ns and 0 at holds 1 µs and 10 µs. H6's cap part may therefore be
+  nearly inert, and part (ii) of H6 may be met almost trivially.
+- (b) `ta` with `tdet=2` can use stale period state after an idle gap, because the kernel stops
+  counting quota periods while the group is idle. Kept unchanged.
+
+Approval record: the approver accepted this section as drafted; the open points of the draft
+(H5 span reading, H7 starved definition, H8 conditional conjunct and its reference set, the code
+commit and reconstruction note) were resolved by taking the draft's default for each. The governor and EPP of this machine are `powersave`/`power` today; the first
+study recorded `performance`/`performance` (`docs/revision1/machine.md`). Phase 4 states which
+setting was used. The kernel is 7.2.8-9 now vs 7.2.5-3 in the first study. Comparisons are made
+only within an experiment, whose locks are interleaved.
+
+**G. Disclosures before E11-E17 (nothing below is experiment data; it is not used to set a
+threshold).**
+1. *Phase 1 tests and smoke runs* (1-3 s, scratch output outside `results/`): lock correctness
+   tests, a throttled `bench` run of the old and new `ta` detector at quota 200% and 400% (16
+   threads, hold 1 µs: 1,990 and 360 triggers old, 776 and 150 new), uncontended and contended
+   timing of the patched and unpatched `ada`, and a `ticket` sweep (hold 1 µs, T = 2, 8, 16).
+2. *What they showed*: `ticket:<ns>` costs about 5 µs per operation at T ≥ 8 unless its budget
+   covers the queue wait, with one futex wake per operation (a FIFO lock hands over to a parked
+   waiter); the `ocap` rule engaged on 65 of 2.5 M slow paths at T = 32, hold 100 ns, and on
+   none at holds 1 and 10 µs (see H6 and F below); `tdet=2` can use stale period state after an idle gap.
+3. *The first-study data and its analyses A1-A6* (`docs/revision1/`) existed before this section was
+   written (they ran earlier, by decision of the project lead). The thresholds in D came from
+   the project's specification, not from those numbers.
+4. *The patch was reconstructed* (B); the reconstruction, not the original draft, is what is tested.
+
 ---
 
 ## 6. Statistical analysis plan

@@ -1,6 +1,6 @@
 # prereg-v2: DRAFT of section 5.11 (not yet part of `RESEARCH_PHASE.md`)
 
-**Status: DRAFT written 2026-12-17 for approval. Not tagged. Not merged into
+**Status: APPROVED and merged 2026-12-17 (see STATUS.md). Originally: DRAFT, not tagged, not merged into
 `docs/plan/RESEARCH_PHASE.md`. No E11-E17 data exists.** The thresholds in part D are the ones
 specified in `REVISION_PROMPTS.md`; I have not changed any of them. Text below the line
 "BEGIN SECTION 5.11" is what would be pasted into `RESEARCH_PHASE.md` after approval.
