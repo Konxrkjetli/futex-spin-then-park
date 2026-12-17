@@ -1,0 +1,583 @@
+{
+ "experiment": "e11",
+ "session": "20261217T232257",
+ "seed": 20261014,
+ "commit": "6e22169854edce9f34f0990fea26e97214043d58",
+ "dirty": false,
+ "calib": {
+  "tsc_hz": 3193999373,
+  "iters_per_ns": 3.15582
+ },
+ "manifest_start": {
+  "collected_at": "2026-12-17T23:22:57+0400",
+  "machine_id": "45dc2ca9a840",
+  "cpu": {
+   "model": "AMD Ryzen 7 6800H with Radeon Graphics",
+   "cpus": "16",
+   "threads_per_core": "2",
+   "cores_per_socket": "8",
+   "sockets": "1",
+   "numa_nodes": "1",
+   "l3": "16 MiB (1 instance)",
+   "tsc_flags": [
+    "constant_tsc",
+    "nonstop_tsc",
+    "rdtscp"
+   ]
+  },
+  "topology": [
+   {
+    "cpu": 0,
+    "core_id": "0",
+    "siblings": "0-1",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 1,
+    "core_id": "0",
+    "siblings": "0-1",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 2,
+    "core_id": "1",
+    "siblings": "2-3",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 3,
+    "core_id": "1",
+    "siblings": "2-3",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 4,
+    "core_id": "2",
+    "siblings": "4-5",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 5,
+    "core_id": "2",
+    "siblings": "4-5",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 6,
+    "core_id": "3",
+    "siblings": "6-7",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 7,
+    "core_id": "3",
+    "siblings": "6-7",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 8,
+    "core_id": "4",
+    "siblings": "8-9",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 9,
+    "core_id": "4",
+    "siblings": "8-9",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 10,
+    "core_id": "5",
+    "siblings": "10-11",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 11,
+    "core_id": "5",
+    "siblings": "10-11",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 12,
+    "core_id": "6",
+    "siblings": "12-13",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 13,
+    "core_id": "6",
+    "siblings": "12-13",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 14,
+    "core_id": "7",
+    "siblings": "14-15",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 15,
+    "core_id": "7",
+    "siblings": "14-15",
+    "max_khz": "4787082"
+   }
+  ],
+  "kernel": "7.2.8-9-omarchy",
+  "kernel_cmdline_relevant": [],
+  "glibc": "ldd (GNU libc) 2.44",
+  "compiler": "gcc (GCC) 16.2.1 20260810",
+  "build_flags": "CC=gcc CFLAGS=-std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE LDLIBS=-lm",
+  "python": "3.14.8",
+  "cpufreq": {
+   "driver": [
+    "amd-pstate-epp"
+   ],
+   "governor": [
+    "performance"
+   ],
+   "epp": [
+    "performance"
+   ],
+   "boost": "1"
+  },
+  "smt_control": "on",
+  "clocksource": "tsc",
+  "cpuidle_states": [
+   {
+    "name": "POLL",
+    "latency_us": "0",
+    "disabled": "0"
+   },
+   {
+    "name": "C1",
+    "latency_us": "1",
+    "disabled": "0"
+   },
+   {
+    "name": "C2",
+    "latency_us": "18",
+    "disabled": "0"
+   },
+   {
+    "name": "C3",
+    "latency_us": "350",
+    "disabled": "0"
+   }
+  ],
+  "cgroup": {
+   "fs": "cgroup2fs",
+   "controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
+   "user_delegated": "cpu memory pids"
+  },
+  "power": {
+   "ac_online": true,
+   "battery_status": "Full",
+   "battery_capacity": "100"
+  },
+  "perf_event_paranoid": "2",
+  "glibc_tunables_env": null,
+  "loadavg": "0.55 0.99 0.55 1/2161 188582",
+  "git": {
+   "commit": "6e22169854edce9f34f0990fea26e97214043d58",
+   "dirty": true
+  },
+  "calib": {
+   "tsc_hz": 3193999378,
+   "iters_per_ns": 3.13571
+  }
+ },
+ "order": [
+  "e11_S1_stpb-37850_t8_r6",
+  "e11_ada_h100_t16_cores_r1",
+  "e11_spin_h1000_t16_cores_r1",
+  "e11_stp-37850_h100_t16_cores_r3",
+  "e11_S1_spin_t16_r6",
+  "e11_ada-bo_h100_t16_cores_r1",
+  "e11_S1_stp-37850_t16_r1",
+  "e11_S1_stp-9450_t16_r1",
+  "e11_S1_stpb-9450_t8_r6",
+  "e11_S1_spin_t8_r8",
+  "e11_S1_stp-9450_t16_r3",
+  "e11_ada-bo_h1000_t16_cores_r2",
+  "e11_stp-37850_h1000_t16_cores_r1",
+  "e11_S1_stpb-37850_t16_r8",
+  "e11_ada_h1000_t16_cores_r0",
+  "e11_S1_stpb-37850_t16_r3",
+  "e11_S1_stp-9450_t16_r5",
+  "e11_ada_h1000_t16_cores_r3",
+  "e11_S1_ada-bo_t16_r7",
+  "e11_stp-9450_h1000_t16_cores_r1",
+  "e11_S1_spin_t16_r0",
+  "e11_stp-37850_h1000_t16_cores_r2",
+  "e11_S1_ada_t8_r3",
+  "e11_S1_ada_t8_r6",
+  "e11_S1_stpb-9450_t16_r7",
+  "e11_ada_h1000_t16_cores_r1",
+  "e11_S1_stpb-9450_t16_r5",
+  "e11_stp-9450_h1000_t16_cores_r2",
+  "e11_S1_spin_t8_r5",
+  "e11_stp-37850_h100_t16_cores_r2",
+  "e11_ada-bo_h100_t16_cores_r0",
+  "e11_stpb-9450_h1000_t16_cores_r0",
+  "e11_S1_ada-bo_t8_r9",
+  "e11_S1_stp-9450_t8_r2",
+  "e11_S1_stp-9450_t8_r9",
+  "e11_S1_spin_t8_r7",
+  "e11_S1_stp-9450_t8_r5",
+  "e11_S1_stpb-37850_t8_r4",
+  "e11_S1_stpb-37850_t8_r9",
+  "e11_S1_stp-37850_t8_r4",
+  "e11_S1_ada_t8_r7",
+  "e11_ada-bo_h1000_t16_cores_r4",
+  "e11_S1_stp-9450_t8_r1",
+  "e11_S1_spin_t16_r7",
+  "e11_spin_h100_t16_cores_r0",
+  "e11_S1_stp-37850_t8_r1",
+  "e11_S1_stpb-37850_t8_r0",
+  "e11_S1_ada_t16_r4",
+  "e11_spin_h100_t16_cores_r4",
+  "e11_S1_spin_t16_r3",
+  "e11_S1_stp-9450_t16_r9",
+  "e11_S1_spin_t16_r1",
+  "e11_S1_stpb-37850_t8_r1",
+  "e11_S1_stp-9450_t16_r2",
+  "e11_S1_stp-9450_t8_r7",
+  "e11_ada_h1000_t16_cores_r2",
+  "e11_stpb-37850_h1000_t16_cores_r3",
+  "e11_stpb-37850_h1000_t16_cores_r2",
+  "e11_S1_spin_t8_r6",
+  "e11_S1_stp-37850_t16_r2",
+  "e11_S1_stpb-37850_t16_r6",
+  "e11_S1_ada-bo_t16_r3",
+  "e11_S1_stp-37850_t16_r3",
+  "e11_S1_ada_t16_r8",
+  "e11_S1_stp-9450_t16_r8",
+  "e11_stpb-9450_h1000_t16_cores_r4",
+  "e11_S1_stpb-9450_t8_r8",
+  "e11_S1_stpb-9450_t16_r2",
+  "e11_S1_stp-37850_t16_r6",
+  "e11_S1_ada-bo_t16_r1",
+  "e11_S1_stp-37850_t8_r3",
+  "e11_stp-9450_h100_t16_cores_r3",
+  "e11_S1_ada-bo_t8_r3",
+  "e11_S1_stpb-9450_t8_r9",
+  "e11_S1_ada_t8_r2",
+  "e11_stpb-9450_h1000_t16_cores_r2",
+  "e11_S1_stp-37850_t8_r2",
+  "e11_stp-9450_h100_t16_cores_r0",
+  "e11_S1_spin_t8_r9",
+  "e11_stpb-9450_h1000_t16_cores_r1",
+  "e11_S1_stpb-37850_t16_r1",
+  "e11_S1_stpb-9450_t16_r1",
+  "e11_S1_ada-bo_t16_r4",
+  "e11_S1_ada_t8_r8",
+  "e11_stp-37850_h1000_t16_cores_r4",
+  "e11_ada-bo_h1000_t16_cores_r0",
+  "e11_S1_ada-bo_t8_r1",
+  "e11_stp-9450_h1000_t16_cores_r4",
+  "e11_S1_stp-37850_t16_r8",
+  "e11_S1_ada-bo_t16_r5",
+  "e11_S1_ada-bo_t8_r7",
+  "e11_S1_stp-37850_t8_r6",
+  "e11_S1_stpb-9450_t16_r9",
+  "e11_stp-9450_h1000_t16_cores_r3",
+  "e11_S1_stpb-37850_t16_r7",
+  "e11_S1_stpb-37850_t8_r7",
+  "e11_S1_ada-bo_t16_r0",
+  "e11_stpb-9450_h1000_t16_cores_r3",
+  "e11_S1_stp-37850_t16_r7",
+  "e11_ada_h100_t16_cores_r0",
+  "e11_S1_stp-37850_t8_r5",
+  "e11_S1_ada_t8_r5",
+  "e11_stpb-37850_h100_t16_cores_r0",
+  "e11_S1_stp-9450_t16_r6",
+  "e11_ada-bo_h1000_t16_cores_r1",
+  "e11_S1_stpb-37850_t16_r5",
+  "e11_stpb-9450_h100_t16_cores_r2",
+  "e11_S1_ada_t8_r9",
+  "e11_S1_ada-bo_t8_r4",
+  "e11_ada_h100_t16_cores_r2",
+  "e11_S1_stp-37850_t16_r4",
+  "e11_S1_stpb-9450_t8_r3",
+  "e11_S1_ada_t16_r3",
+  "e11_S1_spin_t16_r8",
+  "e11_ada-bo_h100_t16_cores_r3",
+  "e11_stpb-37850_h100_t16_cores_r4",
+  "e11_S1_ada_t8_r4",
+  "e11_S1_stp-9450_t16_r7",
+  "e11_S1_stpb-9450_t16_r4",
+  "e11_spin_h1000_t16_cores_r4",
+  "e11_stp-37850_h1000_t16_cores_r3",
+  "e11_S1_stp-9450_t16_r0",
+  "e11_S1_ada_t16_r1",
+  "e11_spin_h1000_t16_cores_r2",
+  "e11_spin_h100_t16_cores_r1",
+  "e11_S1_ada_t8_r0",
+  "e11_S1_stpb-9450_t16_r6",
+  "e11_stpb-37850_h1000_t16_cores_r1",
+  "e11_stp-9450_h100_t16_cores_r4",
+  "e11_S1_spin_t8_r4",
+  "e11_S1_stpb-37850_t8_r2",
+  "e11_S1_ada_t16_r7",
+  "e11_stpb-37850_h100_t16_cores_r1",
+  "e11_ada_h100_t16_cores_r4",
+  "e11_stpb-37850_h100_t16_cores_r3",
+  "e11_S1_ada-bo_t16_r8",
+  "e11_S1_ada_t16_r5",
+  "e11_S1_stpb-37850_t8_r5",
+  "e11_S1_ada-bo_t16_r9",
+  "e11_spin_h100_t16_cores_r2",
+  "e11_S1_stp-37850_t8_r8",
+  "e11_S1_spin_t8_r0",
+  "e11_S1_spin_t8_r1",
+  "e11_stpb-37850_h100_t16_cores_r2",
+  "e11_S1_stpb-37850_t16_r2",
+  "e11_S1_stp-37850_t16_r5",
+  "e11_S1_spin_t8_r2",
+  "e11_stp-9450_h100_t16_cores_r2",
+  "e11_ada-bo_h100_t16_cores_r2",
+  "e11_S1_stp-9450_t8_r4",
+  "e11_S1_stpb-9450_t8_r5",
+  "e11_S1_spin_t16_r4",
+  "e11_S1_stpb-9450_t8_r2",
+  "e11_S1_ada-bo_t8_r8",
+  "e11_S1_stp-9450_t8_r6",
+  "e11_S1_stp-9450_t8_r3",
+  "e11_spin_h100_t16_cores_r3",
+  "e11_S1_ada_t16_r6",
+  "e11_S1_ada-bo_t16_r2",
+  "e11_S1_stp-9450_t8_r0",
+  "e11_S1_stpb-9450_t16_r0",
+  "e11_S1_stp-37850_t16_r0",
+  "e11_S1_stpb-9450_t8_r4",
+  "e11_S1_spin_t16_r2",
+  "e11_S1_spin_t8_r3",
+  "e11_spin_h1000_t16_cores_r0",
+  "e11_S1_stpb-9450_t8_r7",
+  "e11_spin_h1000_t16_cores_r3",
+  "e11_stp-9450_h1000_t16_cores_r0",
+  "e11_stp-37850_h1000_t16_cores_r0",
+  "e11_S1_spin_t16_r9",
+  "e11_stp-9450_h100_t16_cores_r1",
+  "e11_stpb-37850_h1000_t16_cores_r0",
+  "e11_S1_stpb-9450_t16_r8",
+  "e11_S1_stp-37850_t8_r7",
+  "e11_S1_ada-bo_t8_r2",
+  "e11_S1_stpb-9450_t16_r3",
+  "e11_S1_ada-bo_t8_r5",
+  "e11_stpb-37850_h1000_t16_cores_r4",
+  "e11_S1_ada_t16_r0",
+  "e11_S1_stpb-37850_t8_r8",
+  "e11_S1_ada_t16_r9",
+  "e11_stp-37850_h100_t16_cores_r0",
+  "e11_S1_ada-bo_t8_r0",
+  "e11_stpb-9450_h100_t16_cores_r4",
+  "e11_ada_h1000_t16_cores_r4",
+  "e11_S1_spin_t16_r5",
+  "e11_S1_stp-37850_t8_r0",
+  "e11_S1_stp-37850_t8_r9",
+  "e11_stpb-9450_h100_t16_cores_r0",
+  "e11_stpb-9450_h100_t16_cores_r3",
+  "e11_S1_stp-37850_t16_r9",
+  "e11_stpb-9450_h100_t16_cores_r1",
+  "e11_ada-bo_h1000_t16_cores_r3",
+  "e11_ada-bo_h100_t16_cores_r4",
+  "e11_S1_stpb-9450_t8_r0",
+  "e11_S1_stpb-37850_t16_r4",
+  "e11_stp-37850_h100_t16_cores_r1",
+  "e11_S1_stpb-9450_t8_r1",
+  "e11_S1_ada_t16_r2",
+  "e11_stp-37850_h100_t16_cores_r4",
+  "e11_S1_stpb-37850_t16_r0",
+  "e11_S1_ada_t8_r1",
+  "e11_S1_stpb-37850_t8_r3",
+  "e11_S1_stp-9450_t8_r8",
+  "e11_S1_ada-bo_t16_r6",
+  "e11_ada_h100_t16_cores_r3",
+  "e11_S1_stp-9450_t16_r4",
+  "e11_S1_stpb-37850_t16_r9",
+  "e11_S1_ada-bo_t8_r6"
+ ],
+ "manifest_end": {
+  "collected_at": "2026-12-17T23:37:35+0400",
+  "machine_id": "45dc2ca9a840",
+  "cpu": {
+   "model": "AMD Ryzen 7 6800H with Radeon Graphics",
+   "cpus": "16",
+   "threads_per_core": "2",
+   "cores_per_socket": "8",
+   "sockets": "1",
+   "numa_nodes": "1",
+   "l3": "16 MiB (1 instance)",
+   "tsc_flags": [
+    "constant_tsc",
+    "nonstop_tsc",
+    "rdtscp"
+   ]
+  },
+  "topology": [
+   {
+    "cpu": 0,
+    "core_id": "0",
+    "siblings": "0-1",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 1,
+    "core_id": "0",
+    "siblings": "0-1",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 2,
+    "core_id": "1",
+    "siblings": "2-3",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 3,
+    "core_id": "1",
+    "siblings": "2-3",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 4,
+    "core_id": "2",
+    "siblings": "4-5",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 5,
+    "core_id": "2",
+    "siblings": "4-5",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 6,
+    "core_id": "3",
+    "siblings": "6-7",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 7,
+    "core_id": "3",
+    "siblings": "6-7",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 8,
+    "core_id": "4",
+    "siblings": "8-9",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 9,
+    "core_id": "4",
+    "siblings": "8-9",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 10,
+    "core_id": "5",
+    "siblings": "10-11",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 11,
+    "core_id": "5",
+    "siblings": "10-11",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 12,
+    "core_id": "6",
+    "siblings": "12-13",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 13,
+    "core_id": "6",
+    "siblings": "12-13",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 14,
+    "core_id": "7",
+    "siblings": "14-15",
+    "max_khz": "4787082"
+   },
+   {
+    "cpu": 15,
+    "core_id": "7",
+    "siblings": "14-15",
+    "max_khz": "4787082"
+   }
+  ],
+  "kernel": "7.2.8-9-omarchy",
+  "kernel_cmdline_relevant": [],
+  "glibc": "ldd (GNU libc) 2.44",
+  "compiler": "gcc (GCC) 16.2.1 20260810",
+  "build_flags": "CC=gcc CFLAGS=-std=gnu11 -O2 -g -Wall -Wextra -pthread -D_GNU_SOURCE LDLIBS=-lm",
+  "python": "3.14.8",
+  "cpufreq": {
+   "driver": [
+    "amd-pstate-epp"
+   ],
+   "governor": [
+    "performance"
+   ],
+   "epp": [
+    "performance"
+   ],
+   "boost": "1"
+  },
+  "smt_control": "on",
+  "clocksource": "tsc",
+  "cpuidle_states": [
+   {
+    "name": "POLL",
+    "latency_us": "0",
+    "disabled": "0"
+   },
+   {
+    "name": "C1",
+    "latency_us": "1",
+    "disabled": "0"
+   },
+   {
+    "name": "C2",
+    "latency_us": "18",
+    "disabled": "0"
+   },
+   {
+    "name": "C3",
+    "latency_us": "350",
+    "disabled": "0"
+   }
+  ],
+  "cgroup": {
+   "fs": "cgroup2fs",
+   "controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
+   "user_delegated": "cpu memory pids"
+  },
+  "power": {
+   "ac_online": true,
+   "battery_status": "Full",
+   "battery_capacity": "100"
+  },
+  "perf_event_paranoid": "2",
+  "glibc_tunables_env": null,
+  "loadavg": "8.34 9.41 6.07 1/2172 204975",
+  "git": {
+   "commit": "6e22169854edce9f34f0990fea26e97214043d58",
+   "dirty": true
+  },
+  "calib": {
+   "tsc_hz": 3193999340,
+   "iters_per_ns": 3.15049
+  }
+ },
+ "invalid_runs": 0,
+ "elapsed_s": 878.1
+}
