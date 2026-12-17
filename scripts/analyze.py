@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Analysis of Phase 2 experiments (standard library only).
 
-usage: scripts/analyze.py {e1,e2,e3,e4,e5,t3,e6,e7,e8,all}
+usage: scripts/analyze.py {e1,e2,e3,e4,e5,t3,e6,e7,e8,e9,e11,e12,e13,e14,e15,e16,e17,all}
 
 Writes readable tables to docs/results/<exp>.md and machine-readable output to
 results/analysis/<exp>.json. Confirmatory verdicts (H1, H2) follow the
@@ -966,8 +966,530 @@ def analyze_e9():
     write("e9", md, data)
 
 
+# ---- Revision 1 (prereg-v2, RESEARCH_PHASE.md section 5.11): E11-E17 ---------------
+# Rules are those of section 5.11 D/E, section 6.1 and C1/C2; nothing here changes a
+# threshold. Where the text is ambiguous the most literal reading is the verdict and the
+# alternative is a sensitivity row (stated next to the table).
+
+R1_BAND = (0.98, 1.02)           # H6 (ii)
+R1_E6_WORKLOADS = [(sc, t) for sc in ("S1", "S2", "R1") for t in (8, 16)]
+
+
+def r1_split(runs):
+    """Split an experiment's runs into phase, steady, throttled and SQLite groups."""
+    out = {"phase": [], "steady": [], "throttled": [], "sql": []}
+    for r in runs:
+        m = r["meta"]
+        if m.get("app") == "sqlite":
+            out["sql"].append(r)
+        elif "schedule" in m:
+            out["phase"].append(r)
+        elif "quota_pct" in m:
+            out["throttled"].append(r)
+        else:
+            out["steady"].append(r)
+    return out
+
+
+def r1_rep_sorted(rs):
+    return sorted(rs, key=lambda r: r["meta"]["rep"])
+
+
+def r1_quartiles(v):
+    v = sorted(x for x in v if x == x)
+    if not v:
+        return float("nan"), float("nan"), float("nan")
+    return (stats.quantile_sorted(v, 0.25), stats.quantile_sorted(v, 0.5), stats.quantile_sorted(v, 0.75))
+
+
+def r1_cell(exp, rs, phases_of=span_phases):
+    """Descriptive row for one lock in one cell (runs rs), over the harness phases phases_of(r)."""
+    rs = r1_rep_sorted(rs)
+    thr, hists, ex = [], [], []
+    for r in rs:
+        ph = phases_of(r)
+        res = r["result"]["phases"]
+        thr.append(sum(res[i]["ops"] for i in ph) / sum(res[i]["duration_ms"] / 1e3 for i in ph))
+        h = run_hist(exp, r)
+        hists.append(stats.merge(h.get(i, {}) for i in ph))
+        ex.append(run_extras(r, ph))
+    pooled = stats.merge(hists)
+    row = {"runs": len(rs), "thr": thr, "hists": hists, "thr_mean": stats.mean(thr),
+           "cpu_cores": mean_of([e["cpu_util"] for e in ex]),
+           "p50": stats.hist_quantile(pooled, 0.5), "p99": stats.hist_quantile(pooled, 0.99),
+           "p999": stats.hist_quantile(pooled, 0.999),
+           "ww_p99": stats.weighted_quantile(pooled, 0.99),
+           "worst_thread_p99": median_of([e["worst_thread_p99"] for e in ex]),
+           "starved_runs": sum(e["starved"] for e in ex), "jain": mean_of([e["jain"] for e in ex])}
+    row["thr_per_core_s"] = row["thr_mean"] / row["cpu_cores"] if row["cpu_cores"] else float("nan")
+    for name, q in (("p50", 0.5), ("p99", 0.99), ("p999", 0.999)):
+        a, b, c = r1_quartiles([stats.hist_quantile(h, q) for h in hists])
+        row["run_" + name] = {"q25": a, "median": b, "q75": c}
+    ls = [r["result"]["lock_stats"] for r in rs]
+    slow = sum(x.get("slow", 0) for x in ls)
+    row["slow"] = slow
+    row["capped"] = sum(x.get("capped", 0) for x in ls)
+    row["capped_share"] = row["capped"] / slow if slow else float("nan")
+    row["parks_per_slow"] = sum(x.get("parks", 0) for x in ls) / slow if slow else float("nan")
+    row["forced_frac"] = mean_of([e["forced_frac"] for e in ex])
+    row["budget_mean_ns"] = mean_of([e["budget_mean_ns"] for e in ex])
+    row["_ex"] = ex
+    return row
+
+
+def r1_pub(row):
+    """JSON-friendly copy of a cell row (drops per-run histograms)."""
+    return {k: v for k, v in row.items() if k not in ("hists", "_ex")}
+
+
+def r1_ratio(num, den):
+    """Ratio of mean throughputs with a 2,000-resample bootstrap over runs (independent per lock)."""
+    def ev(idx):
+        return stats.mean([num[i] for i in idx["n"]]) / stats.mean([den[i] for i in idx["d"]])
+    point, reps = boot_eval(ev, {"n": len(num), "d": len(den)})
+    return point, stats.percentile_interval(reps)
+
+
+def r1_band_verdict(point, ci, lo=R1_BAND[0], hi=R1_BAND[1]):
+    """Band rule for H6 (ii): the point estimate decides; an interval that contains a violated
+    (or the nearest) bound makes it inconclusive."""
+    if lo <= point <= hi:
+        return "met" if ci[0] >= lo and ci[1] <= hi else "inconclusive"
+    if point < lo:
+        return "not met" if ci[1] < lo else "inconclusive"
+    return "not met" if ci[0] > hi else "inconclusive"
+
+
+def r1_hyp_verdict(parts):
+    """Combine the parts of a hypothesis (each 'met' / 'not met' / 'inconclusive'): supported if all
+    met; partially supported if some but not all met; refuted if all not met; else inconclusive."""
+    return overall(parts)
+
+
+def r1_fmt_row(l, x, extra=""):
+    return (f"| {l} | {x['thr_mean']/1e6:.3f} | {x['thr_per_core_s']/1e6:.3f} | {x['cpu_cores']:.2f} | "
+            f"{fmt_ns(x['p50'])} | {fmt_ns(x['p99'])} | {fmt_ns(x['p999'])} | "
+            f"{fmt_ns(x['run_p999']['median'])} ({fmt_ns(x['run_p999']['q25'])}–{fmt_ns(x['run_p999']['q75'])}) | "
+            f"{fmt_ns(x['ww_p99'])} | {fmt_ns(x['worst_thread_p99'])} | {x['starved_runs']}/{x['runs']} |{extra}")
+
+
+R1_HEAD = ("| Lock | Throughput (M ops/s) | Throughput per core-second (M) | CPU (cores) | p50 | p99 | p99.9 (pooled) | "
+           "p99.9 per run: median (IQR) | Wait-weighted p99 | Worst-thread p99 (median run) | Starved runs |")
+R1_SEP = "|---|---|---|---|---|---|---|---|---|---|---|"
+
+
+def r1_table(md, rows, order, extra_head="", extra=None):
+    md += [R1_HEAD + extra_head, R1_SEP + ("---|" * extra_head.count("|") if extra_head else "")]
+    for l in order:
+        if l in rows:
+            md.append(r1_fmt_row(l, rows[l], extra(l, rows[l]) if extra else ""))
+    md.append("")
+
+
+def r1_heldout(thr, candidates, evals, key=None):
+    """Held-out view: choose the best of `candidates` on runs 0-4 (highest mean throughput), then
+    evaluate each lock in `evals` against that choice on runs 5-9. Needs 10 runs per lock."""
+    if any(len(thr[l]) < 10 for l in list(candidates) + list(evals)):
+        return None
+    sel = max(candidates, key=lambda l: stats.mean(thr[l][:5]))
+    return {"selected_on_runs_0_4": sel,
+            "ratios_runs_5_9": {a: stats.mean(thr[a][5:10]) / stats.mean(thr[sel][5:10]) for a in evals}}
+
+
+# ---- E11 / H5 -------------------------------------------------------------------------
+
+def analyze_e11():
+    runs = load_runs("e11")
+    sp = r1_split(runs)
+    locks = ["spin", "stp:9450", "stp:37850", "stpb:9450", "stpb:37850", "ada", "ada-bo"]
+    md = ["# E11: spin-loop confound (H5)", "",
+          "Generated by `scripts/analyze.py e11` under `prereg-v2` (RESEARCH_PHASE.md 5.11). One session, seven locks interleaved. "
+          "S1 at T = 8, 16 (10 runs each); steady hold 100 ns and 1 µs at T = 16 (5 runs each). Span = whole run minus "
+          "transition windows. Intervals: bootstrap over runs (2,000 resamples), runs resampled independently per lock.", ""]
+    data = {"cells": {}}
+
+    gp = group(sp["phase"], "threads", "lock")
+    gs = group(sp["steady"], "hold_ns", "lock")
+    cells = {}
+    for t in (8, 16):
+        cells[f"S1_t{t}"] = {l: r1_cell("e11", gp[(t, l)]) for l in locks if (t, l) in gp}
+    for h in (100, 1000):
+        cells[f"steady_h{h}_t16"] = {l: r1_cell("e11", gs[(h, l)]) for l in locks if (h, l) in gs}
+    # H5 cell: the two 100 ns logical phases (0 and 2) of S1 at T = 16, taken together
+    def ph100(r):
+        lm = r["meta"]["logical_phases"]
+        return [i for i, L in enumerate(lm) if L in (0, 2)]
+
+    def ph_one(L):
+        return lambda r: [r["meta"]["logical_phases"].index(L)]
+
+    h5cells = {"both_100ns_phases": ph100, "phase0_only": ph_one(0), "phase2_only": ph_one(2)}
+    h5 = {}
+    for name, fn in h5cells.items():
+        a = r1_cell("e11", gp[(16, "stpb:37850")], fn)
+        b = r1_cell("e11", gp[(16, "spin")], fn)
+        point, ci = r1_ratio(a["thr"], b["thr"])
+        h5[name] = {"stpb37850_over_spin": point, "ci": ci, "result": verdict(point, 0.95, ci),
+                    "thr_stpb": a["thr_mean"], "thr_spin": b["thr_mean"]}
+    res = h5["both_100ns_phases"]["result"]
+    h5v = {"met": "SUPPORTED", "not met": "REFUTED", "inconclusive": "INCONCLUSIVE"}[res]
+    data["h5"] = {"verdict": h5v, "threshold": 0.95, **h5}
+
+    md += ["## H5 (confirmatory)", "",
+           "*In the 100 ns phases of S1 at T = 16, `stpb:37850` reaches ≥ 0.95 × the throughput of `spin`.* "
+           "Primary reading (literal): both 100 ns phases (phases 0 and 2, transition windows excluded) pooled as one span; "
+           "throughput per run = ops in span / span time. The per-phase rows are sensitivity rows, not the verdict.", "",
+           "| Span | stpb:37850 (M ops/s) | spin (M ops/s) | Ratio [95% CI] | Rule result |", "|---|---|---|---|---|"]
+    for name, x in h5.items():
+        md.append(f"| {name}{' (primary)' if name == 'both_100ns_phases' else ''} | {x['thr_stpb']/1e6:.3f} | {x['thr_spin']/1e6:.3f} | "
+                  f"{x['stpb37850_over_spin']:.3f} [{x['ci'][0]:.3f}, {x['ci'][1]:.3f}] | {x['result']} |")
+    md += ["", f"**Verdict: H5 {h5v}.**", ""]
+
+    for cname, rows in cells.items():
+        md += [f"## {cname}", ""]
+        r1_table(md, rows, locks)
+        data["cells"][cname] = {l: r1_pub(x) for l, x in rows.items()}
+    # the H5 spans for every lock (descriptive)
+    md += ["## S1 T=16, both 100 ns phases, all locks (descriptive)", ""]
+    sp100 = {l: r1_cell("e11", gp[(16, l)], ph100) for l in locks if (16, l) in gp}
+    r1_table(md, sp100, locks)
+    data["cells"]["S1_t16_100ns_phases"] = {l: r1_pub(x) for l, x in sp100.items()}
+    # budgets / forced parks for adaptive locks
+    md += ["Adaptive locks: mean spin budget and share of slow paths that ended in a forced park (exploratory).", "",
+           "| Cell | Lock | Mean budget | Forced parks |", "|---|---|---|---|"]
+    for cname, rows in cells.items():
+        for l in ("ada", "ada-bo"):
+            if l in rows:
+                md.append(f"| {cname} | {l} | {fmt_ns(rows[l]['budget_mean_ns'])} | {rows[l]['forced_frac']:.1%} |")
+    write("e11", md, data)
+    return data["h5"]
+
+
+# ---- E12 / H6 -------------------------------------------------------------------------
+
+def analyze_e12():
+    runs = load_runs("e12")
+    sp = r1_split(runs)
+    locks = ["ada-b1", "ada", "ada-ocap", "ada-ocap-bo", "stp:37850", "stp:2350"]
+    md = ["# E12: Policy A ablation (H6)", "",
+          "Generated by `scripts/analyze.py e12` under `prereg-v2` (5.11). Six locks interleaved in one session. Six E6 workloads "
+          "(10 runs), steady T = 32 at four holds (5 runs), SQLite through the shim at T = 16, 32 (5 runs). "
+          "`ada` = frozen Policy A (β = 8); `ada-ocap` adds the oversubscription cap (2,350 ns); `-bo` adds the back-off spin loop.", ""]
+    data = {"e6_workloads": {}, "steady_t32": {}, "sqlite": {}}
+    gp = group(sp["phase"], "schedule", "threads", "lock")
+    gs = group(sp["steady"], "hold_ns", "lock")
+    gq = group(sp["sql"], "threads", "lock")
+
+    # ---- part (ii): the six E6 workloads
+    ii_rows, ii_status = [], []
+    held = {}
+    cells = {}
+    for sc, t in R1_E6_WORKLOADS:
+        cells[(sc, t)] = {l: r1_cell("e12", gp[(sc, t, l)]) for l in locks if (sc, t, l) in gp}
+    for (sc, t), rows in cells.items():
+        a, b = rows["ada-ocap"], rows["ada"]
+        point, ci = r1_ratio(a["thr"], b["thr"])
+        st = r1_band_verdict(point, ci)
+        ii_status.append(st)
+        ii_rows.append(f"| {sc} T={t} | {a['thr_mean']/1e6:.3f} | {b['thr_mean']/1e6:.3f} | {point:.3f} [{ci[0]:.3f}, {ci[1]:.3f}] | {st} |")
+        data["e6_workloads"][f"{sc}_t{t}"] = {"ocap_over_ada": point, "ci": ci, "result": st,
+                                              "locks": {l: r1_pub(x) for l, x in rows.items()}}
+        thr = {l: rows[l]["thr"] for l in rows}
+        held[f"{sc}_t{t}"] = r1_heldout(thr, ["stp:2350", "stp:37850"], ["ada", "ada-ocap", "ada-ocap-bo"])
+    part_ii = combine(*ii_status) if all(s in ("met", "not met", "inconclusive") for s in ii_status) else "inconclusive"
+
+    # ---- part (i): four steady T = 32 cells
+    i_rows, i_status = [], []
+    for h in (100, 1000, 10000, 50000):
+        rows = {l: r1_cell("e12", gs[(h, l)]) for l in locks if (h, l) in gs}
+        o = rows["ada-ocap"]["thr"]
+        s2, s3 = rows["stp:2350"]["thr"], rows["stp:37850"]["thr"]
+
+        def ev(idx, o=o, s2=s2, s3=s3):
+            return (stats.mean([o[i] for i in idx["o"]]) /
+                    max(stats.mean([s2[i] for i in idx["a"]]), stats.mean([s3[i] for i in idx["b"]])))
+        point, reps = boot_eval(ev, {"o": len(o), "a": len(s2), "b": len(s3)})
+        ci = stats.percentile_interval(reps)
+        st = verdict(point, 0.95, ci)
+        i_status.append(st)
+        best = "stp:2350" if rows["stp:2350"]["thr_mean"] >= rows["stp:37850"]["thr_mean"] else "stp:37850"
+        i_rows.append(f"| hold {fmt_ns(h)} | {rows['ada-ocap']['thr_mean']/1e6:.3f} | {best} ({rows[best]['thr_mean']/1e6:.3f}) | "
+                      f"{point:.3f} [{ci[0]:.3f}, {ci[1]:.3f}] | {st} |")
+        data["steady_t32"][f"h{h}"] = {"ocap_over_best_fixed": point, "ci": ci, "best_fixed": best, "result": st,
+                                       "locks": {l: r1_pub(x) for l, x in rows.items()}}
+    part_i = combine(*i_status)
+
+    verdict_all = r1_hyp_verdict([part_i, part_ii])
+    # literal-reading alternative: supported if both hold, partially if exactly one 'holds'
+    # (inconclusive counts as not holding), refuted if neither holds
+    holds = [part_i == "met", part_ii == "met"]
+    literal = "SUPPORTED" if all(holds) else "PARTIALLY SUPPORTED" if any(holds) else "REFUTED"
+    data["h6"] = {"part_i": part_i, "part_ii": part_ii, "verdict": verdict_all, "verdict_literal_alt": literal,
+                  "part_i_cells": i_status, "part_ii_cells": ii_status}
+
+    md += ["## H6 (confirmatory)", "",
+           "*(i) On the four steady T = 32 cells, `ada-ocap` reaches ≥ 0.95 × the best of {`stp:2350`, `stp:37850`} in every cell; "
+           "and (ii) on the six E6 workloads its throughput is within 0.98-1.02 × that of plain `ada`.* "
+           "The best fixed lock is recomputed in each bootstrap resample. Part rule: C1 (met in every cell / not met if any cell is "
+           "not met / inconclusive otherwise). Cell rule for (ii): point estimate in [0.98, 1.02] and interval inside the band = met; "
+           "point outside and interval entirely outside the violated bound = not met; otherwise inconclusive.", "",
+           "### Part (i): steady T = 32", "",
+           "| Cell | ada-ocap (M ops/s) | Best fixed (M ops/s) | Ratio [95% CI] | Cell result (threshold 0.95) |", "|---|---|---|---|---|"]
+    md += i_rows + ["", f"Part (i): **{part_i}**", "", "### Part (ii): six E6 workloads", "",
+                    "| Workload | ada-ocap (M ops/s) | ada (M ops/s) | Ratio [95% CI] | Cell result (band 0.98-1.02) |", "|---|---|---|---|---|"]
+    md += ii_rows + ["", f"Part (ii): **{part_ii}**", "",
+                     f"**Verdict: H6 {verdict_all}** (part (i) {part_i}, part (ii) {part_ii}). "
+                     f"Alternative literal reading (\"supported if both hold, partially if exactly one holds, refuted if neither holds\", "
+                     f"with 'inconclusive' counting as not holding): {literal}.", ""]
+
+    # ---- descriptive tables
+    for (sc, t), rows in cells.items():
+        md += [f"## {sc}, T={t}", ""]
+        def extra(l, x):
+            return f" {x['capped_share']:.2%} |" if "ocap" in l else " – |"
+        r1_table(md, rows, locks, " Slow paths capped |", extra)
+        if held[f"{sc}_t{t}"]:
+            h_ = held[f"{sc}_t{t}"]
+            md.append(f"Held-out view (exploratory): best of {{stp:2350, stp:37850}} chosen on runs 0-4 = {h_['selected_on_runs_0_4']}; "
+                      "throughput ratios on runs 5-9: " + ", ".join(f"{a} {v:.3f}" for a, v in h_["ratios_runs_5_9"].items()) + ".")
+            md.append("")
+        data["e6_workloads"][f"{sc}_t{t}"]["held_out"] = held[f"{sc}_t{t}"]
+    for h in (100, 1000, 10000, 50000):
+        md += [f"## Steady T=32, hold {fmt_ns(h)}", ""]
+        rows = {l: r1_cell("e12", gs[(h, l)]) for l in locks if (h, l) in gs}
+        def extra(l, x):
+            return f" {x['capped_share']:.2%} |" if "ocap" in l else " – |"
+        r1_table(md, rows, locks, " Slow paths capped |", extra)
+
+    # ---- SQLite (exploratory)
+    md += ["## SQLite through the shim (exploratory)", "",
+           "Latency = one bind+step+reset. The shim's `lock_stats` has no `capped` counter, so the cap's activity is not measured here.", ""]
+    for t in (16, 32):
+        md += [f"### T={t}", ""]
+        rows = {}
+        for l in locks:
+            rs = gq.get((t, l))
+            if not rs:
+                continue
+            rs = r1_rep_sorted(rs)
+            hists = [run_hist("e12", r)[0] for r in rs]
+            pooled = stats.merge(hists)
+            thr = [r["result"]["throughput_ops_s"] for r in rs]
+            cpu = mean_of([r["result"]["cpu_util"] for r in rs])
+            a, b, c = r1_quartiles([stats.hist_quantile(h, 0.999) for h in hists])
+            rows[l] = {"thr": thr, "thr_mean": stats.mean(thr), "cpu_cores": cpu,
+                       "thr_per_core_s": stats.mean(thr) / cpu if cpu else float("nan"),
+                       "p50": stats.hist_quantile(pooled, 0.5), "p99": stats.hist_quantile(pooled, 0.99),
+                       "p999": stats.hist_quantile(pooled, 0.999), "ww_p99": stats.weighted_quantile(pooled, 0.99),
+                       "run_p999": {"q25": a, "median": b, "q75": c},
+                       "counter_ok": all(r["result"]["counter_ok"] for r in rs), "runs": len(rs)}
+        md += ["| Lock | Throughput (M ops/s) | per core-second (M) | CPU (cores) | p50 | p99 | p99.9 (pooled) | p99.9 per run: median (IQR) | Wait-weighted p99 |",
+               "|---|---|---|---|---|---|---|---|---|"]
+        for l, x in rows.items():
+            md.append(f"| {l} | {x['thr_mean']/1e6:.3f} | {x['thr_per_core_s']/1e6:.3f} | {x['cpu_cores']:.2f} | {fmt_ns(x['p50'])} | "
+                      f"{fmt_ns(x['p99'])} | {fmt_ns(x['p999'])} | {fmt_ns(x['run_p999']['median'])} "
+                      f"({fmt_ns(x['run_p999']['q25'])}–{fmt_ns(x['run_p999']['q75'])}) | {fmt_ns(x['ww_p99'])} |")
+        md.append("")
+        data["sqlite"][f"t{t}"] = {l: {k: v for k, v in x.items() if k != "thr"} for l, x in rows.items()}
+    write("e12", md, data)
+    return data["h6"]
+
+
+# ---- E13 / H7 -------------------------------------------------------------------------
+
+def analyze_e13():
+    runs = load_runs("e13")
+    sp = r1_split(runs)
+    locks = ["ticket:0", "ticket:4750", "park", "stp:37850"]
+    md = ["# E13: fair FIFO baseline (H7)", "",
+          "Generated by `scripts/analyze.py e13` under `prereg-v2` (5.11). Four locks interleaved. Six E6 workloads (10 runs) and the "
+          "E7 case hold 10 µs, T = 16, quota none (5 runs) / 400% / 200% (10 runs), period 100 ms. "
+          "Starved = in some non-transition phase an active thread completed zero acquisitions (`scripts/analyze.py` definition).", ""]
+    data = {"cells": {}}
+    gp = group(sp["phase"], "schedule", "threads", "lock")
+    gt = group(sp["throttled"], "quota_pct", "lock")
+    cells = {}
+    for sc, t in R1_E6_WORKLOADS:
+        cells[f"{sc}_t{t}"] = {l: r1_cell("e13", gp[(sc, t, l)]) for l in locks if (sc, t, l) in gp}
+    for q in (None, 400, 200):
+        cells[f"E7_hold10us_q{q if q else 'none'}"] = {l: r1_cell("e13", gt[(q, l)], lambda r: [0]) for l in locks if (q, l) in gt}
+    counts = {}
+    for cname, rows in cells.items():
+        for l in ("ticket:0", "ticket:4750"):
+            counts.setdefault(l, {})[cname] = (rows[l]["starved_runs"], rows[l]["runs"])
+    zero = all(c[0] == 0 for l in counts for c in counts[l].values())
+    h7v = "SUPPORTED" if zero else "REFUTED"
+    data["h7"] = {"verdict": h7v, "starved_runs": {l: {c: list(v) for c, v in d.items()} for l, d in counts.items()}}
+    md += ["## H7 (confirmatory)", "",
+           "*`ticket:0` and `ticket:4750` have zero runs with a starved thread on every E13 workload.* No interval applies; the verdict is the count.", "",
+           "| Workload | ticket:0 starved runs | ticket:4750 starved runs | park | stp:37850 |", "|---|---|---|---|---|"]
+    for cname, rows in cells.items():
+        md.append(f"| {cname} | " + " | ".join(f"{rows[l]['starved_runs']}/{rows[l]['runs']}" if l in rows else "–" for l in locks) + " |")
+    md += ["", f"**Verdict: H7 {h7v}.**", ""]
+    for cname, rows in cells.items():
+        md += [f"## {cname}", ""]
+        r1_table(md, rows, locks)
+        data["cells"][cname] = {l: r1_pub(x) for l, x in rows.items()}
+        thr = {l: rows[l]["thr"] for l in rows}
+        ho = r1_heldout(thr, ["park", "stp:37850"], ["ticket:0", "ticket:4750"])
+        if ho and not cname.startswith("E7"):
+            md.append(f"Held-out view (exploratory): best anchor on runs 0-4 = {ho['selected_on_runs_0_4']}; throughput ratios on runs 5-9: "
+                      + ", ".join(f"{a} {v:.3f}" for a, v in ho["ratios_runs_5_9"].items()) + ".")
+            md.append("")
+            data["cells"][cname]["_held_out"] = ho
+    write("e13", md, data)
+    return data["h7"]
+
+
+# ---- E14 / H8 -------------------------------------------------------------------------
+
+def analyze_e14():
+    runs = load_runs("e14")
+    sp = r1_split(runs)
+    locks = ["ta2", "ta", "park", "stp:37850", "spin"]
+    S3 = ["park", "stp:37850", "spin"]
+    g = group(sp["throttled"], "hold_ns", "quota_pct", "lock")
+    md = ["# E14: throttle detector v2 (H8)", "",
+          "Generated by `scripts/analyze.py e14` under `prereg-v2` (5.11). Five locks interleaved; steady T = 16, think 1 µs, 2 s, one systemd scope per run "
+          "(`CPUQuota`, period 100 ms). Intervals: bootstrap over runs (2,000), the minimum over the static locks {park, stp:37850, spin} "
+          "recomputed in each resample (C2).", ""]
+    data = {"cases": {}}
+    case_res, vrows, detail = [], [], []
+    for h in (1000, 10000):
+        for q in (200, 400, None):
+            rows = {l: r1_cell("e14", g[(h, q, l)], lambda r: [0]) for l in locks if (h, q, l) in g}
+            tails = {l: stats.TailSet([run_hist("e14", r)[0] for r in r1_rep_sorted(g[(h, q, l)])], 0.999) for l in rows}
+            case = f"hold{h}_q{q if q else 'none'}"
+            cd = {"hold_ns": h, "quota_pct": q, "locks": {l: r1_pub(x) for l, x in rows.items()}}
+            # detector counters and throttling per lock
+            for l, x in rows.items():
+                rs = r1_rep_sorted(g[(h, q, l)])
+                cg = [r["result"].get("cgroup") for r in rs]
+                cd["locks"][l]["throttled_periods_frac"] = mean_of([c["nr_throttled"] / c["nr_periods"] for c in cg if c and c["nr_periods"]])
+                cd["locks"][l]["throttled_runs"] = sum(1 for c in cg if c and c["nr_throttled"] > 0)
+                ta = [r["result"]["lock_report"]["ta"] for r in rs if r["result"].get("lock_report") and "ta" in r["result"]["lock_report"]]
+                if ta:
+                    cd["locks"][l]["ta"] = {k: mean_of([x_[k] for x_ in ta]) for k in
+                                            ("triggers", "imminent", "throttle_events", "backoffs", "hold_peak", "park_ms", "helper_cpu_ms")}
+            if q is not None:
+                comp = ["ta2"] + S3
+
+                def ev(idx):
+                    p = {l: tails[l].quantile(idx[l], 0.999) for l in comp}
+                    return p["spin"] / p["ta2"], p["ta2"] / min(p[s_] for s_ in S3), min(S3, key=lambda s_: p[s_])
+                point, reps = boot_eval(ev, {l: rows[l]["runs"] for l in comp})
+                aci = stats.percentile_interval([r_[0] for r_ in reps])
+                bci = stats.percentile_interval([r_[1] for r_ in reps])
+                va, vb = verdict(point[0], 2.0, aci), verdict(point[1], 1.10, bci, higher_is_support=False)
+                res = combine(va, vb)
+                case_res.append(res)
+                cd["h4_bounds"] = {"spin_over_ta2": point[0], "spin_over_ta2_ci": aci, "a_verdict": va,
+                                   "ta2_over_best_static": point[1], "ta2_over_best_static_ci": bci, "b_verdict": vb,
+                                   "best_static": point[2], "result": res}
+                vrows.append(f"| hold {fmt_ns(h)}, quota {q}% | {point[0]:.2f} [{aci[0]:.2f}, {aci[1]:.2f}] ({va}) | {point[2]} | "
+                             f"{point[1]:.2f} [{bci[0]:.2f}, {bci[1]:.2f}] ({vb}) | **{res}** |")
+            data["cases"][case] = cd
+            detail.append((case, h, q, rows, cd))
+
+    nm, nn, ni = case_res.count("met"), case_res.count("not met"), case_res.count("inconclusive")
+    part_a = "met" if nm >= 3 else "not met" if nm + ni < 3 else "inconclusive"
+
+    # conjunct (b): hold 10 us, quota 400%, ta2 runs with no throttling in the measured window
+    rs = r1_rep_sorted(g[(10000, 400, "ta2")])
+    brun = []
+    for r in rs:
+        cg = r["result"].get("cgroup") or {}
+        ta = r["result"]["lock_report"]["ta"]
+        brun.append({"run": r["run_id"], "nr_throttled": cg.get("nr_throttled"), "park_ms": ta["park_ms"],
+                     "helper_cpu_ms": ta["helper_cpu_ms"], "triggers": ta["triggers"], "imminent": ta["imminent"],
+                     "duration_ms": r["result"]["duration_ms"]})
+    unthr = [x for x in brun if x["nr_throttled"] == 0]
+    if not unthr:
+        part_b = "untestable"
+    else:
+        part_b = "met" if all(x["park_ms"] == 0 for x in unthr) else "not met"
+    sens = {"mean_park_ms_all_runs": mean_of([x["park_ms"] for x in brun]),
+            "mean_park_ms_unthrottled": mean_of([x["park_ms"] for x in unthr]) if unthr else None,
+            "unthrottled_runs": len(unthr), "runs": len(brun),
+            "max_park_frac_unthrottled": max([x["park_ms"] / x["duration_ms"] for x in unthr], default=None),
+            "frac_unthrottled_runs_park_le_1pct": (sum(1 for x in unthr if x["park_ms"] / x["duration_ms"] <= 0.01) / len(unthr)) if unthr else None}
+    if part_b == "untestable":
+        v8 = {"met": "SUPPORTED (decided on (a); (b) untestable)", "not met": "REFUTED (decided on (a); (b) untestable)",
+              "inconclusive": "INCONCLUSIVE ((a) inconclusive; (b) untestable)"}[part_a]
+    else:
+        v8 = overall([part_a, part_b])
+    data["h8"] = {"verdict": v8, "part_a": part_a, "cases_met": nm, "cases_not_met": nn, "cases_inconclusive": ni,
+                  "case_results": case_res, "part_b": part_b, "part_b_runs": brun, "part_b_sensitivity": sens}
+
+    md += ["## H8 (confirmatory)", "",
+           "*(a) `ta2` meets both H4 bounds in ≥ 3 of the 4 throttled cases; and (b) in the hold 10 µs / quota 400% case, `ta2` spends 0 ms in "
+           "park mode in every run in which the group is never throttled.* H4 bounds: (1) p99.9(`spin`) / p99.9(`ta2`) ≥ 2; (2) p99.9(`ta2`) ≤ 1.10 × "
+           "the lowest p99.9 among {park, stp:37850, spin} in E14. Bounds combine per C1; the case count uses cases whose result is `met`.", "",
+           "| Case | (1) spin / ta2 [95% CI] | Lowest-p99.9 static | (2) ta2 / best static [95% CI] | Result |", "|---|---|---|---|---|"]
+    md += vrows + ["", f"Part (a): {nm} met, {nn} not met, {ni} inconclusive of 4 → **{part_a}**.", "",
+                   "### Part (b)", "",
+                   "Literal reading: for each `ta2` run of the hold 10 µs / quota 400% case with `nr_throttled` = 0 over the measured window "
+                   "(cgroup counters around the measured window), `park_ms` must be 0. `park_ms` is counted over the lock's lifetime "
+                   "(including warm-up), so a throttle event in the warm-up could make it non-zero in a run unthrottled in the window (INFERENCE: the "
+                   "two windows differ).", "",
+                   "| Run | nr_throttled (window) | park_ms (lifetime) | triggers | imminent | helper_cpu_ms |", "|---|---|---|---|---|---|"]
+    for x in brun:
+        md.append(f"| {x['run']} | {x['nr_throttled']} | {x['park_ms']} | {x['triggers']} | {x['imminent']} | {x['helper_cpu_ms']} |")
+    md += ["", f"Unthrottled runs: {len(unthr)} of {len(brun)} → part (b): **{part_b}**.", "",
+           f"Sensitivity rows (not the verdict): mean `park_ms` over all runs {sens['mean_park_ms_all_runs']:.1f} ms; over unthrottled runs "
+           f"{'n/a' if sens['mean_park_ms_unthrottled'] is None else format(sens['mean_park_ms_unthrottled'], '.1f')} ms; "
+           f"largest park share of run duration among unthrottled runs "
+           f"{'n/a' if sens['max_park_frac_unthrottled'] is None else format(sens['max_park_frac_unthrottled'], '.1%')}.", "",
+           f"**Verdict: H8 {v8}.**", ""]
+    for case, h, q, rows, cd in detail:
+        md += [f"## hold {fmt_ns(h)}, quota {str(q) + '%' if q else 'none (exploratory reference)'}", ""]
+        def extra(l, x, cd=cd):
+            c = cd["locks"][l]
+            tp = c.get("throttled_periods_frac")
+            return f" {'–' if tp != tp else format(tp, '.0%')} | {c['throttled_runs']}/{x['runs']} |"
+        r1_table(md, rows, locks, " Throttled periods | Runs with a throttle |", extra)
+        tl = [(l, cd["locks"][l]["ta"]) for l in ("ta2", "ta") if "ta" in cd["locks"].get(l, {})]
+        if tl:
+            md += ["Detector counters, mean per run (lifetime incl. warm-up):", "",
+                   "| Lock | Triggers | Imminent | Throttle events | Back-offs | Peak hold | Park mode (ms) | Helper CPU (ms) |", "|---|---|---|---|---|---|---|---|"]
+            for l, t_ in tl:
+                md.append(f"| {l} | {t_['triggers']:.0f} | {t_['imminent']:.0f} | {t_['throttle_events']:.1f} | {t_['backoffs']:.1f} | "
+                          f"{t_['hold_peak']:.1f} | {t_['park_ms']:.0f} | {t_['helper_cpu_ms']:.1f} |")
+            md.append("")
+        if q is not None and all(l in rows for l in S3) and all(len(rows[l]["thr"]) >= 10 for l in S3 + ["ta2"]):
+            def p999(l, sl):
+                return stats.pooled_quantile(rows[l]["hists"][sl], 0.999)
+            sel = min(S3, key=lambda l: p999(l, slice(0, 5)))
+            ho = p999("ta2", slice(5, 10)) / p999(sel, slice(5, 10))
+            md.append(f"Held-out view (exploratory): lowest-p99.9 static on runs 0-4 = {sel}; ta2 p99.9 / {sel} p99.9 on runs 5-9 = {ho:.2f}.")
+            md.append("")
+            cd["held_out"] = {"selected_on_runs_0_4": sel, "ta2_over_selected_runs_5_9": ho}
+    write("e14", md, data)
+    return data["h8"]
+
+
+def _not_run(exp, title, why):
+    write(exp, [f"# {exp.upper()}: {title}", "", f"**NOT RUN.** {why}", "",
+                "No verdict is given and no data exists for this experiment."],
+          {"status": "NOT RUN", "reason": why})
+
+
+def analyze_e15():
+    _not_run("e15", "idle-state sensitivity (exploratory)", "Needs root (`sudo ./scripts/revision1_root.sh e15`); not run in the unattended session.")
+
+
+def analyze_e16():
+    _not_run("e16", "barging trace (exploratory)", "Needs root (`sudo ./scripts/revision1_root.sh e16`); not run in the unattended session.")
+
+
+def analyze_e17():
+    _not_run("e17", "turbo-off robustness (exploratory, optional)", "Optional; needs `cpufreq/boost` = 0 (root); not run in the unattended session.")
+
+
 ANALYSES = {"e1": analyze_e1, "e2": analyze_e2, "e3": analyze_e3, "e4": analyze_e4, "e5": analyze_e5,
-            "t3": analyze_t3, "e6": analyze_e6, "e7": analyze_e7, "e8": analyze_e8, "e9": analyze_e9}
+            "t3": analyze_t3, "e6": analyze_e6, "e7": analyze_e7, "e8": analyze_e8, "e9": analyze_e9,
+            "e11": analyze_e11, "e12": analyze_e12, "e13": analyze_e13, "e14": analyze_e14,
+            "e15": analyze_e15, "e16": analyze_e16, "e17": analyze_e17}
 
 if __name__ == "__main__":
     which = sys.argv[1:] or ["all"]

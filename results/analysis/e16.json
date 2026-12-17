@@ -1,0 +1,4 @@
+{
+ "status": "NOT RUN",
+ "reason": "Needs root (`sudo ./scripts/revision1_root.sh e16`); not run in the unattended session."
+}

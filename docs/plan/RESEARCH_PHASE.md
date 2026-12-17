@@ -92,6 +92,8 @@ go-ahead, 2026-10-14 22:25 IST.
 
 ### 3.4 Results table (to be filled only after analysis)
 
+H5–H8 (prereg-v2, §5.11) come from E11–E14 (session 2026-12-17/18), analysed by `scripts/analyze.py e11`…`e14`; tables in `docs/results/e11.md`…`e14.md`. H1–H4 rows are unchanged.
+
 H3 and H4 come from E6 and E7 (Phase 3, sessions 2026-10-15), analysed by
 `scripts/analyze.py e6` / `e7` under the rules of §5.6, §6.1, C1 and C2. Full
 tables: `docs/results/e6.md`, `docs/results/e7.md`. Interpretation and the
@@ -104,6 +106,10 @@ are in README §12; they do not change these verdicts.
 | H2 | loss ≥ 25% or p99 ratio ≥ 2×, in each of 4 cases | S1 T=8: 0→1 not met (loss 3.2%, p99 ratio 1.00), 1→2 not met (1.8%, 1.64). S1 T=16: 0→1 met (loss 43.1%), 1→2 met (p99 ratio 2.59) | **PARTIALLY SUPPORTED** (2/4) |
 | H3 | throughput ≥ 0.85× and p99.9 ≤ 1.2× of best static, on each of 6 workloads (per policy) | **Policy A (`ada`)**: met S2 T=16; not met S1 T=8 (p99.9 4.60×), S1 T=16 (throughput 0.78×), R1 T=16 (p99.9 1.45×); inconclusive S2 T=8, R1 T=8 (p99.9 interval spans 1.2). **Policy B (`hedge`)**: met S1 T=8, S2 T=16, R1 T=16; not met S1 T=16 (throughput 0.79×); inconclusive S2 T=8 (p99.9), R1 T=8 (throughput 0.84×, CI 0.81–0.86; p99.9) | **A: PARTIALLY SUPPORTED** (1 met / 3 not met / 2 inconclusive); **B: PARTIALLY SUPPORTED** (3 / 1 / 2) |
 | H4 | p99.9 ≥ 2× lower than spin and ≤ 1.10× best static, in each of 4 cases | Hold 1 µs: met at 200% (spin/ta 60.8, ta/best static 0.99 vs park) and 400% (55.4, 0.98). Hold 10 µs: not met at 200% (ta/best static 1770× vs stp:37850; spin/ta 2.17 inconclusive) and 400% (1608×; 2.17 inconclusive) | **PARTIALLY SUPPORTED** (2/4) |
+| H5 | `stpb:37850` ≥ 0.95× `spin` throughput in the 100 ns phases of S1 at T=16 (prereg-v2, E11) | ratio **1.002** (95% CI 0.999–1.005); phase 0 alone 0.999, phase 2 alone 1.006 | **SUPPORTED** |
+| H6 | (i) `ada-ocap` ≥ 0.95× best of {`stp:2350`, `stp:37850`} on the four steady T=32 cells; (ii) within 0.98–1.02× of `ada` on the six E6 workloads (prereg-v2, E12) | (i) met in all four: 0.976, 1.056, 1.021, 0.986. (ii) not met: S1 T=8 0.824 [0.822, 0.827]; met S1 T=16, S2 T=8, S2 T=16; inconclusive R1 T=8 (0.990 [0.979, 0.999]), R1 T=16 (0.994 [0.977, 1.009]). The cap itself engaged on at most 0.07% of slow paths in any cell | **PARTIALLY SUPPORTED** (i met, ii not met) |
+| H7 | zero runs with a starved thread for `ticket:0` and `ticket:4750` on every E13 workload (prereg-v2, E13) | 0 of 60 runs per lock starved on the six E6 workloads, 0 of 25 on the three E7 cases (park: 5/10 on S1 T=16; `stp:37850`: 6/10 on S1 T=16, 25/25 on the E7 cases). Throughput at S1 T=8: ticket 0.175 M ops/s vs `stp:37850` 2.53 | **SUPPORTED** |
+| H8 | (a) `ta2` meets both H4 bounds in ≥ 3 of 4 throttled cases; (b) 0 ms park mode in hold 10 µs / quota 400% in unthrottled runs (prereg-v2, E14) | (a) 0 met, 2 not met, 2 inconclusive (hold 1 µs: spin/ta2 32.7 and 27.5, ta2/best static 1.16 (inconclusive) and 1.32; hold 10 µs: ta2/best static 1152× at 200%, 1.11 [0.99, 1.32] inconclusive at 400%). (b) met: 10 of 10 runs unthrottled, `park_ms` = 0 in all | **PARTIALLY SUPPORTED** ((a) not met, (b) met) |
 
 ---
 

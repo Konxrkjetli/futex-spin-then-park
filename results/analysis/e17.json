@@ -1,0 +1,4 @@
+{
+ "status": "NOT RUN",
+ "reason": "Optional; needs `cpufreq/boost` = 0 (root); not run in the unattended session."
+}
