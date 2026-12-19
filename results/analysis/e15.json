@@ -1,4 +1,621 @@
 {
- "status": "NOT RUN",
- "reason": "Needs root (`sudo ./scripts/revision1_root.sh e15`); not run in the unattended session."
+ "status": "exploratory",
+ "conditions": {
+  "other-core_idle10000us": {
+   "placement": "other-core",
+   "idle_us": 10000,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 21000,
+   "missed": 0,
+   "median_ns": 5169.7,
+   "median_ci": [
+    5149.7,
+    5199.7
+   ],
+   "run_medians": [
+    4949.3,
+    5039.4,
+    5500.3
+   ],
+   "p90": 7734.5,
+   "p99": 14146.5,
+   "p999": 419326.1,
+   "max": 2305321.6,
+   "p99_over_p50": 2.7364257113565587,
+   "waker_syscall_p50": 821.5,
+   "blocked_p50": 10010495.8,
+   "idle_share": {
+    "POLL": 0.000693117344766469,
+    "C1": 0.9993068826552335,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "other-core_idle1000us": {
+   "placement": "other-core",
+   "idle_us": 1000,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100200,
+   "missed": 0,
+   "median_ns": 4227.9,
+   "median_ci": [
+    4227.9,
+    4227.9
+   ],
+   "run_medians": [
+    4227.9,
+    4227.9,
+    4227.9
+   ],
+   "p90": 4648.7,
+   "p99": 7634.3,
+   "p999": 21089.5,
+   "max": 4205633.9,
+   "p99_over_p50": 1.8056954989474683,
+   "waker_syscall_p50": 801.5,
+   "blocked_p50": 1008971.4,
+   "idle_share": {
+    "POLL": 0.0025414445337033523,
+    "C1": 0.9974585554662967,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "other-core_idle100us": {
+   "placement": "other-core",
+   "idle_us": 100,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100200,
+   "missed": 0,
+   "median_ns": 3717.0,
+   "median_ci": [
+    3717.0,
+    3717.0
+   ],
+   "run_medians": [
+    3727.0,
+    3696.9,
+    3717.0
+   ],
+   "p90": 3837.2,
+   "p99": 6321.9,
+   "p999": 9618.0,
+   "max": 1028918.8,
+   "p99_over_p50": 1.7008071025020177,
+   "waker_syscall_p50": 801.5,
+   "blocked_p50": 108002.5,
+   "idle_share": {
+    "POLL": 0.0017131273992752843,
+    "C1": 0.9982868726007247,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "other-core_idle20us": {
+   "placement": "other-core",
+   "idle_us": 20,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100199,
+   "missed": 1,
+   "median_ns": 3676.9,
+   "median_ci": [
+    3676.9,
+    3676.9
+   ],
+   "run_medians": [
+    3666.9,
+    3686.9,
+    3666.9
+   ],
+   "p90": 3737.0,
+   "p99": 4969.3,
+   "p999": 8596.1,
+   "max": 220643.6,
+   "p99_over_p50": 1.3514917457640947,
+   "waker_syscall_p50": 791.5,
+   "blocked_p50": 22442.1,
+   "idle_share": {
+    "POLL": 0.00043959908563390187,
+    "C1": 0.999560400914366,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "same-cpu_idle10000us": {
+   "placement": "same-cpu",
+   "idle_us": 10000,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 21000,
+   "missed": 0,
+   "median_ns": 3486.5,
+   "median_ci": [
+    3476.5,
+    3496.6
+   ],
+   "run_medians": [
+    3476.5,
+    3516.6,
+    3456.5
+   ],
+   "p90": 6291.8,
+   "p99": 7013.1,
+   "p999": 657232.1,
+   "max": 2011180.2,
+   "p99_over_p50": 2.011501505808117,
+   "waker_syscall_p50": 6432.1,
+   "blocked_p50": 10010535.9,
+   "idle_share": {
+    "POLL": 0.0005424606716013089,
+    "C1": 0.9994575393283986,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "same-cpu_idle1000us": {
+   "placement": "same-cpu",
+   "idle_us": 1000,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100200,
+   "missed": 0,
+   "median_ns": 3145.9,
+   "median_ci": [
+    3145.9,
+    3145.9
+   ],
+   "run_medians": [
+    3155.9,
+    3155.9,
+    3145.9
+   ],
+   "p90": 3326.2,
+   "p99": 5630.6,
+   "p999": 7263.6,
+   "max": 2015949.1,
+   "p99_over_p50": 1.7898216726532947,
+   "waker_syscall_p50": 5991.2,
+   "blocked_p50": 1008801.1,
+   "idle_share": {
+    "POLL": 0.0022058720219556857,
+    "C1": 0.9977941279780443,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "same-cpu_idle100us": {
+   "placement": "same-cpu",
+   "idle_us": 100,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100200,
+   "missed": 0,
+   "median_ns": 3115.8,
+   "median_ci": [
+    3115.8,
+    3115.8
+   ],
+   "run_medians": [
+    3125.9,
+    3115.8,
+    3125.9
+   ],
+   "p90": 3216.0,
+   "p99": 4418.3,
+   "p999": 6642.5,
+   "max": 964297.7,
+   "p99_over_p50": 1.4180306823287758,
+   "waker_syscall_p50": 5951.2,
+   "blocked_p50": 107481.5,
+   "idle_share": {
+    "POLL": 0.0021450753020158322,
+    "C1": 0.9978549246979842,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "same-cpu_idle20us": {
+   "placement": "same-cpu",
+   "idle_us": 20,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100199,
+   "missed": 1,
+   "median_ns": 3135.9,
+   "median_ci": [
+    3135.9,
+    3135.9
+   ],
+   "run_medians": [
+    3145.9,
+    3145.9,
+    3115.8
+   ],
+   "p90": 3196.0,
+   "p99": 4448.3,
+   "p999": 6011.3,
+   "max": 659486.3,
+   "p99_over_p50": 1.4185082432475526,
+   "waker_syscall_p50": 5961.2,
+   "blocked_p50": 26229.2,
+   "idle_share": {
+    "POLL": 0.0,
+    "C1": 1.0,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "smt-sibling_idle10000us": {
+   "placement": "smt-sibling",
+   "idle_us": 10000,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 21000,
+   "missed": 0,
+   "median_ns": 5530.4,
+   "median_ci": [
+    5520.3,
+    5540.4
+   ],
+   "run_medians": [
+    5540.4,
+    5520.3,
+    5540.4
+   ],
+   "p90": 7814.6,
+   "p99": 11030.7,
+   "p999": 50073.9,
+   "max": 1868693.1,
+   "p99_over_p50": 1.9945573557066398,
+   "waker_syscall_p50": 1112.1,
+   "blocked_p50": 10011497.7,
+   "idle_share": {
+    "POLL": 0.0004334007512279688,
+    "C1": 0.999566599248772,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "smt-sibling_idle1000us": {
+   "placement": "smt-sibling",
+   "idle_us": 1000,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100200,
+   "missed": 0,
+   "median_ns": 4929.2,
+   "median_ci": [
+    4929.2,
+    4929.2
+   ],
+   "run_medians": [
+    4919.2,
+    4929.2,
+    4929.2
+   ],
+   "p90": 5229.8,
+   "p99": 8135.3,
+   "p999": 13224.8,
+   "max": 2453689.7,
+   "p99_over_p50": 1.6504300900754687,
+   "waker_syscall_p50": 1052.0,
+   "blocked_p50": 1009532.5,
+   "idle_share": {
+    "POLL": 0.002995315596660861,
+    "C1": 0.9970046844033391,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "smt-sibling_idle100us": {
+   "placement": "smt-sibling",
+   "idle_us": 100,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100200,
+   "missed": 0,
+   "median_ns": 4187.9,
+   "median_ci": [
+    4187.9,
+    4187.9
+   ],
+   "run_medians": [
+    4187.9,
+    4197.9,
+    4197.9
+   ],
+   "p90": 4308.1,
+   "p99": 5700.7,
+   "p999": 9618.0,
+   "max": 1922594.1,
+   "p99_over_p50": 1.3612311659781753,
+   "waker_syscall_p50": 1042.0,
+   "blocked_p50": 109505.3,
+   "idle_share": {
+    "POLL": 0.0014766818511325703,
+    "C1": 0.9985233181488674,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  },
+  "smt-sibling_idle20us": {
+   "placement": "smt-sibling",
+   "idle_us": 20,
+   "load": false,
+   "confirmatory": false,
+   "runs": 3,
+   "valid": 100193,
+   "missed": 7,
+   "median_ns": 4147.8,
+   "median_ci": [
+    4147.8,
+    4147.8
+   ],
+   "run_medians": [
+    4167.8,
+    4137.8,
+    4137.8
+   ],
+   "p90": 4237.9,
+   "p99": 5861.0,
+   "p999": 29715.7,
+   "max": 1986924.7,
+   "p99_over_p50": 1.4130382371377597,
+   "waker_syscall_p50": 1052.0,
+   "blocked_p50": 24215.4,
+   "idle_share": {
+    "POLL": 0.0017944440133467836,
+    "C1": 0.9982055559866532,
+    "C2": 0.0,
+    "C3": 0.0
+   }
+  }
+ },
+ "vs_e1": {
+  "other-core_idle10000us": {
+   "median_ratio": 0.1682976534625101,
+   "median_ratio_ci": [
+    0.1662367930893115,
+    0.17066606273652563
+   ],
+   "p99_ratio": 0.020304843207110262,
+   "p999_ratio": 0.26200358472073704
+  },
+  "other-core_idle1000us": {
+   "median_ratio": 0.7416457628010594,
+   "median_ratio_ci": [
+    0.7416457628010594,
+    0.7416457628010594
+   ],
+   "p99_ratio": 0.0870160393186709,
+   "p999_ratio": 0.01681885740867499
+  },
+  "other-core_idle100us": {
+   "median_ratio": 0.7860178899955593,
+   "median_ratio_ci": [
+    0.7860178899955593,
+    0.7860178899955593
+   ],
+   "p99_ratio": 0.6204571551952576,
+   "p999_ratio": 0.04042265164693516
+  },
+  "other-core_idle20us": {
+   "median_ratio": 1.3492715863638032,
+   "median_ratio_ci": [
+    1.3492715863638032,
+    1.3492715863638032
+   ],
+   "p99_ratio": 0.6739130434782609,
+   "p999_ratio": 0.10221575883259451
+  },
+  "same-cpu_idle10000us": {
+   "median_ratio": 0.2946620239684927,
+   "median_ratio_ci": [
+    0.2915964201538294,
+    0.29727937425607887
+   ],
+   "p99_ratio": 0.2602215172260255,
+   "p999_ratio": 0.516308081036613
+  },
+  "same-cpu_idle1000us": {
+   "median_ratio": 0.6610561264157684,
+   "median_ratio_ci": [
+    0.6610561264157684,
+    0.6610561264157684
+   ],
+   "p99_ratio": 0.5095242835295501,
+   "p999_ratio": 0.20965856446403366
+  },
+  "same-cpu_idle100us": {
+   "median_ratio": 0.6790306411541647,
+   "median_ratio_ci": [
+    0.6790306411541647,
+    0.6790306411541647
+   ],
+   "p99_ratio": 0.5983775291855142,
+   "p999_ratio": 0.2394383966548915
+  },
+  "same-cpu_idle20us": {
+   "median_ratio": 1.0129530331416758,
+   "median_ratio_ci": [
+    1.0129530331416758,
+    1.0129530331416758
+   ],
+   "p99_ratio": 0.9406627334052318,
+   "p999_ratio": 0.6872884844050124
+  },
+  "smt-sibling_idle10000us": {
+   "median_ratio": 0.3852085060145296,
+   "median_ratio_ci": [
+    0.3750815350328858,
+    0.39471940611129713
+   ],
+   "p99_ratio": 0.021510264015397487,
+   "p999_ratio": 0.03469054694217327
+  },
+  "smt-sibling_idle1000us": {
+   "median_ratio": 0.7387336080929187,
+   "median_ratio_ci": [
+    0.7387336080929187,
+    0.7387336080929187
+   ],
+   "p99_ratio": 0.03814919230798088,
+   "p999_ratio": 0.020173640851897302
+  },
+  "smt-sibling_idle100us": {
+   "median_ratio": 1.012107883416308,
+   "median_ratio_ci": [
+    1.0096677756883166,
+    1.012107883416308
+   ],
+   "p99_ratio": 0.5234610298978917,
+   "p999_ratio": 0.026796109688529354
+  },
+  "smt-sibling_idle20us": {
+   "median_ratio": 1.3846307918280145,
+   "median_ratio_ci": [
+    1.3846307918280145,
+    1.3846307918280145
+   ],
+   "p99_ratio": 1.4698432601880878,
+   "p999_ratio": 0.14766511741622196
+  }
+ },
+ "lower_than_e1": [
+  "other-core_idle10000us",
+  "other-core_idle1000us",
+  "other-core_idle100us",
+  "same-cpu_idle10000us",
+  "same-cpu_idle1000us",
+  "same-cpu_idle100us",
+  "smt-sibling_idle10000us",
+  "smt-sibling_idle1000us"
+ ],
+ "higher_than_e1": [
+  "other-core_idle20us",
+  "same-cpu_idle20us",
+  "smt-sibling_idle100us",
+  "smt-sibling_idle20us"
+ ],
+ "spread": {
+  "e1": {
+   "fastest": "other-core_idle20us",
+   "slowest": "other-core_idle10000us",
+   "ratio": 11.272100106418113,
+   "ci": [
+    11.180176874243147,
+    11.367692928699864
+   ]
+  },
+  "e15": {
+   "fastest": "same-cpu_idle100us",
+   "slowest": "smt-sibling_idle10000us",
+   "ratio": 1.7749534629950572,
+   "ci": [
+    1.7717119198921625,
+    1.778162911611785
+   ]
+  }
+ },
+ "env": {
+  "e1": {
+   "session": "20261014T222817",
+   "commit": "cc564c38a9f59793eeee859aa98dbe7aba76f0d4",
+   "kernel": "7.2.5-3-omarchy",
+   "cpufreq": {
+    "driver": [
+     "amd-pstate-epp"
+    ],
+    "governor": [
+     "performance"
+    ],
+    "epp": [
+     "performance"
+    ],
+    "boost": "1"
+   },
+   "cpuidle_states": [
+    {
+     "name": "POLL",
+     "latency_us": "0",
+     "disabled": "0"
+    },
+    {
+     "name": "C1",
+     "latency_us": "1",
+     "disabled": "0"
+    },
+    {
+     "name": "C2",
+     "latency_us": "18",
+     "disabled": "0"
+    },
+    {
+     "name": "C3",
+     "latency_us": "350",
+     "disabled": "0"
+    }
+   ]
+  },
+  "e15": {
+   "session": "20261218T223443",
+   "commit": "18f473ed445df3238acbe8d036c3468abea81771",
+   "kernel": "7.2.8-9-omarchy",
+   "cpufreq": {
+    "driver": [
+     "amd-pstate-epp"
+    ],
+    "governor": [
+     "performance"
+    ],
+    "epp": [
+     "performance"
+    ],
+    "boost": "1"
+   },
+   "cpuidle_states": [
+    {
+     "name": "POLL",
+     "latency_us": "0",
+     "disabled": "0"
+    },
+    {
+     "name": "C1",
+     "latency_us": "1",
+     "disabled": "0"
+    },
+    {
+     "name": "C2",
+     "latency_us": "18",
+     "disabled": "1"
+    },
+    {
+     "name": "C3",
+     "latency_us": "350",
+     "disabled": "1"
+    }
+   ]
+  }
+ },
+ "disabled_states": [
+  "C2",
+  "C3"
+ ],
+ "deep_state_entries": 0,
+ "same_args_as_e1": true
 }
