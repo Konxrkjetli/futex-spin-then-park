@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 .venv/
 docs/explanation/PROJECT_EXPLANATION.html
+
+# E16 perf traces (1.5 GB); checksums in results/e16/perf-data.sha256
+results/e16/*.data
