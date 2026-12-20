@@ -1751,7 +1751,7 @@ def analyze_e16():
 
 
 def analyze_e17():
-    _not_run("e17", "turbo-off robustness (exploratory, optional)", "Optional; needs `cpufreq/boost` = 0 (root); not run in the unattended session.")
+    _not_run("e17", "turbo-off robustness (exploratory, optional)", "Skipped: the project lead decided on 2026-12-20 not to run this optional experiment (it needs `cpufreq/boost` = 0, root).")
 
 
 ANALYSES = {"e1": analyze_e1, "e2": analyze_e2, "e3": analyze_e3, "e4": analyze_e4, "e5": analyze_e5,

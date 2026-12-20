@@ -11,7 +11,7 @@ pre-registration addendum (§5.11, tag `prereg-v2`) was committed before any new
 (4/4 traces) were run by the project lead and analysed. Verdicts: **H5 SUPPORTED, H6 PARTIALLY
 SUPPORTED, H7 SUPPORTED, H8 PARTIALLY SUPPORTED**. Exploratory: deep idle states cause most of the
 11× wake-up spread of E1 (E15); barging is observed directly, and on `park` the releaser re-acquires
-before the woken thread runs (E16). E17 (turbo off, optional) was not run. Nothing was pushed.
+before the woken thread runs (E16). E17 (turbo off, optional) was skipped by the project lead's decision (§8).
 
 **The code under test is a reconstruction (VERIFIED).** The original draft patch was lost;
 `revision1-draft.patch` was rebuilt from the specification (md5
@@ -55,8 +55,8 @@ b446f32 revision 1: analyses of existing data (A1-A6)
 ```
 
 Tags created in revision 1 (VERIFIED, `git tag -n`): `prereg-v2` (before data), `data-freeze-v2`
-(E11-E14 data), `data-freeze-v2-root` (E15 and E16 data). All are local; nothing was pushed, and
-`revision-1` is not merged into `main`.
+(E11-E14 data), `data-freeze-v2-root` (E15 and E16 data). `revision-1` is not merged into `main`.
+Pushing is covered in §8.
 
 ## 3. Tests, TSan, overhead (Phase 1)
 
@@ -81,7 +81,7 @@ Tags created in revision 1 (VERIFIED, `git tag -n`): `prereg-v2` (before data), 
 | E14 throttle detector v2 | 250 | 250 | 0 | 0 | |
 | E15 idle states (root) | 36 | 36 | 0 | 0 | session `20261218T223443`, code `18f473e`, clean |
 | E16 barging trace (root) | 4 | 4 | 0 | – | all `counter_ok`; traces outside git (§7) |
-| E17 turbo off (optional) | 40 | 0 | – | – | **not run** |
+| E17 turbo off (optional) | 40 | 0 | – | – | **skipped** by the project lead's decision (§8) |
 
 VERIFIED from each experiment's `runs.jsonl`, the `runs/*.json` files and the planned run ids: no
 missing or extra runs. Environment during E11-E14 (12 readings): governor `performance`, EPP
@@ -203,8 +203,8 @@ review; no verdict changed.
 
 ## 8. Decisions (2026-12-20)
 
-The project lead delegated these decisions ("do what you think is right"). Each is recorded with its
-reason, and each can be reversed.
+The project lead delegated items 1, 2 and 4 ("do what you think is right") and decided items 3 and
+5 directly. Each is recorded with its reason, and each can be reversed.
 
 1. **Open-point defaults: kept.** Each default is the literal text of the tagged §5.11: the H5
    span is "both 100 ns phases ... taken together"; H7 uses "the existing definition of
@@ -215,16 +215,17 @@ reason, and each can be reversed.
    exploratory, that the cap engaged on at most 0.07% of slow paths, that the S1 T=8 loss happened
    with 0 caps, and that the proposed cause (the shared waiter counter) is untested. A version
    without the counter would be a new pre-registered lock and is not part of this revision.
-3. **E17: run it.** It takes 40 runs, about 3 minutes, and answers the review's turbo point.
-   `scripts/revision1_root.sh e17` sets `cpufreq/boost` = 0 and always restores the previous value
-   on exit, as E15 does for idle states. It needs the project lead's sudo:
-   `sudo ./scripts/revision1_root.sh e17`. The analysis follows once the data exists.
+3. **E17: skipped** (project lead, 2026-12-20). The review's turbo point is therefore not answered
+   with data. The paper should say that boost was on in every session whose state was recorded
+   (E11-E15, VERIFIED; E16 not recorded). If it is wanted later,
+   `sudo ./scripts/revision1_root.sh e17` runs it (40 runs, about 3 minutes; boost set to 0 and the
+   previous value restored on exit).
 4. **E16 traces: kept in `results/e16/` (gitignored), not uploaded anywhere.** Checksums
    re-verified 2026-12-20: 4/4 OK. Recommended: a copy on a second disk or private storage the
    project lead controls. The committed extracts are enough to re-run the analysis; the traces are
    needed only to extract again.
-5. **Not pushed, not merged.** The remote (`github.com/Konxrkjetli/futex-spin-then-park`) has
-   `main` only and no tags, and local `main` is 2 commits ahead of it (VERIFIED, 2026-12-20).
-   Publishing the branch, its data and its tags is left to the project lead. `revision-1` stays
-   separate from `main` until the revised paper is settled. When ready:
-   `git push origin revision-1` and `git push origin --tags`.
+5. **Push: requested by the project lead** (2026-12-20). `main`, `revision-1` and all tags go to
+   `origin` (`github.com/Konxrkjetli/futex-spin-then-park`). Before that the remote had `main` only,
+   2 commits behind, and no tags (VERIFIED). The files kept out of git on purpose stay out (§7.10),
+   and so do the E16 traces. `revision-1` is not merged into `main` until the revised paper is
+   settled.

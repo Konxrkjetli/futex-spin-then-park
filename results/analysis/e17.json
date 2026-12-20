@@ -1,4 +1,4 @@
 {
  "status": "NOT RUN",
- "reason": "Optional; needs `cpufreq/boost` = 0 (root); not run in the unattended session."
+ "reason": "Skipped: the project lead decided on 2026-12-20 not to run this optional experiment (it needs `cpufreq/boost` = 0, root)."
 }
