@@ -1574,8 +1574,180 @@ def analyze_e15():
     return sp
 
 
+E16_LOCKS = [("park", "park"), ("stp-37850", "stp:37850"), ("ada", "ada"), ("ticket-4750", "ticket:4750")]
+E16_NOSPIN = {"park", "ticket-4750"}   # a failed wake-up is visible as a short run (spin ≤ 4.75 µs)
+E16_SHORT_NS = 15_000                   # < the 20 µs hold: the woken thread cannot have held the lock
+E16_HEAD_NS = 2_000                     # > think 1 µs + one lock attempt
+
+
+def e16_wakes(label, meta):
+    """Per wake-up of a sleeping worker inside the phase: (wakee, waker, t_wake, delay to run,
+    run length, state at switch-out, waker stayed on its CPU until the wakee ran)."""
+    lo, hi = meta["phase_ns"]
+    wk = {int(t): i for t, i in meta["workers"].items()}
+    with gzip.open(RES / "e16" / f"{label}.sched.csv.gz", "rt") as f:
+        ev = [(int(r["t_ns"]), r["kind"], int(r["a"]), int(r["b"]), r["state"]) for r in csv.DictReader(f)]
+    on = {}                      # worker -> on CPU now
+    pending = {}                 # wakee -> [t_wake, waker, waker_left]
+    running = {}                 # wakee -> [t_wake, waker, waker_left, t_run]
+    out, while_running = [], 0
+    for t, kind, a, b, st in ev:
+        if kind == "wk":
+            if b not in wk:
+                continue
+            if on.get(b):
+                while_running += lo <= t <= hi
+                continue
+            if lo <= t <= hi and b not in pending:
+                pending[b] = [t, a, False]
+            continue
+        if a in wk:                                   # a switched out
+            on[a] = False
+            for p in pending.values():
+                if p[1] == a:
+                    p[2] = True
+            if a in running:
+                tw, waker, left, tr = running.pop(a)
+                out.append({"thread": wk[a], "waker": wk.get(waker, -1), "t": tw, "delay": tr - tw,
+                            "run": t - tr, "state": st, "waker_stayed": waker in wk and not left})
+        if b in wk:                                   # b switched in
+            on[b] = True
+            if b in pending:
+                running[b] = pending.pop(b) + [t]
+    return out, while_running
+
+
+def e16_summary(ws, acq=None):
+    d = sorted(w["delay"] for w in ws)
+    n = len(ws)
+    s = {"wakes": n}
+    if n:
+        s.update({"delay_p50": stats.quantile_sorted(d, 0.5), "delay_p90": stats.quantile_sorted(d, 0.9),
+                  "delay_p99": stats.quantile_sorted(d, 0.99),
+                  "delay_over_think": sum(x > 1000 for x in d) / n})
+        fail = [w for w in ws if w["run"] < E16_SHORT_NS and w["state"].startswith("S")]
+        s["failed_direct"] = len(fail) / n
+        s["failed_n"] = len(fail)
+        s["run_max"] = max(w["run"] for w in ws)
+        s["preempted"] = sum(not w["state"].startswith("S") for w in ws) / n
+        rel = [w for w in fail if w["waker_stayed"] and w["delay"] >= E16_HEAD_NS]
+        s["releaser_of_failed"] = len(rel) / len(fail) if fail else float("nan")
+    if acq is not None:
+        s["acq"] = acq
+        s["futile_bound"] = max(0.0, 1 - acq / n) if n else float("nan")
+    return s
+
+
+def e16_call(share, n, lo=0.1, hi=0.5):
+    if n < 20 or share != share:
+        return "unclear"
+    return "confirmed" if share >= hi else "refuted" if share < lo else "unclear"
+
+
 def analyze_e16():
-    _not_run("e16", "barging trace (exploratory)", "Needs root (`sudo ./scripts/revision1_root.sh e16`); not run in the unattended session.")
+    """Exploratory (prereg-v2 5.11 C, REVISION_PROMPTS Phase 6): who gets the lock after a wake-up,
+    from `perf sched record` of one S1 T = 8 run per lock. Reads the extracts written by
+    scripts/e16_extract.py. Rule written 2026-12-20 after the per-thread counts in the bench
+    JSON were seen and before any trace metric was computed; not pre-registered."""
+    data, md_rows, thr_rows, verdicts = {}, [], [], {}
+    for label, spec in E16_LOCKS:
+        res = json.loads((RES / "e16" / f"{label}.json").read_text())
+        meta = json.loads((RES / "e16" / f"{label}.sched.json").read_text())
+        ph = res["phases"][meta["phase"]]
+        acq = ph["per_thread_ops"][:ph["active"]]
+        ws, while_running = e16_wakes(label, meta)
+        victim = min(range(len(acq)), key=lambda i: (acq[i], i))
+        per = [e16_summary([w for w in ws if w["thread"] == i], acq[i]) for i in range(len(acq))]
+        v = per[victim]
+        share = v["failed_direct"] if label in E16_NOSPIN else v["futile_bound"]
+        barging = e16_call(share, v["wakes"])
+        releaser = (e16_call(v["releaser_of_failed"], round(v["failed_direct"] * v["wakes"]))
+                    if label == "park" else "not identifiable")
+        verdicts[spec] = {"barging": barging, "releaser_reacquires": releaser,
+                          "futile_share": share, "futile_measure": "direct" if label in E16_NOSPIN else "lower bound"}
+        data[spec] = {"victim": victim, "victim_cpu": res["cpus"][victim], "threads": per,
+                      "all": e16_summary(ws), "wakes_while_running": while_running,
+                      "align": {k: meta[k] for k in ("measured_ns", "nominal_ns", "phase_ns", "events")},
+                      "jain": ph["jain"], "throughput_ops_s": ph["throughput_ops_s"],
+                      "iters_per_ns": res["iters_per_ns"], "iters_per_ns_after": res["iters_per_ns_after"],
+                      "verdict": verdicts[spec]}
+        pct = lambda x: "–" if x != x else f"{x:.1%}"
+        a = data[spec]["all"]
+        md_rows.append(f"| `{spec}` | {ph['throughput_ops_s']/1e3:.1f} k | {ph['jain']:.3f} | {victim} (cpu {res['cpus'][victim]}) | "
+                       f"{v['acq']} / {max(acq)} | {v['wakes']} | {pct(v['futile_bound'])} | "
+                       f"{pct(v['failed_direct']) + f' ({v["failed_n"]})' if label in E16_NOSPIN else 'n/a'} | "
+                       f"{pct(v['releaser_of_failed']) if label == 'park' else 'n/a'} | "
+                       f"{fmt_ns(v.get('delay_p50', float('nan')))} / {fmt_ns(v.get('delay_p99', float('nan')))} | "
+                       f"{pct(v.get('delay_over_think', float('nan')))} | **{barging}** | **{releaser}** |")
+        for i, s in enumerate(per):
+            thr_rows.append(f"| `{spec}` | {i}{' (victim)' if i == victim else ''} | {s['acq']} | {s['wakes']} | "
+                            f"{s['wakes'] / s['acq']:.2f} | " if s["acq"] else
+                            f"| `{spec}` | {i}{' (victim)' if i == victim else ''} | 0 | {s['wakes']} | – | ")
+            thr_rows[-1] += (f"{pct(s.get('failed_direct', float('nan'))) if label in E16_NOSPIN else 'n/a'} | "
+                             f"{pct(s.get('releaser_of_failed', float('nan'))) if label == 'park' else 'n/a'} | "
+                             f"{fmt_ns(s.get('delay_p50', float('nan')))} | {fmt_ns(s.get('delay_p99', float('nan')))} | "
+                             f"{fmt_ns(s.get('run_max', float('nan')))} |")
+
+    park = verdicts["park"]
+    if park["barging"] == "confirmed" and park["releaser_reacquires"] == "confirmed":
+        overall = "confirmed"
+    elif park["barging"] == "refuted" or park["releaser_reacquires"] == "refuted":
+        overall = "refuted"
+    else:
+        overall = "unclear"
+    data["overall"] = {"releaser_reacquires_before_woken_runs": overall,
+                       "rule": "decided on park, the only lock whose trace shows who holds the lock"}
+
+    md = ["# E16: barging trace (exploratory)", "",
+          "Generated by `scripts/analyze.py e16` from the extracts of `scripts/e16_extract.py`. **Exploratory**",
+          "(prereg-v2 §5.11 C): one S1 T = 8 run per lock under `perf sched record`, seed 1. No hypothesis.",
+          "", "## Question", "",
+          "The first study explained starvation by barging: when a lock holder releases and wakes a parked",
+          "waiter, the releaser (or a spinner) takes the lock again before the woken thread runs, so the woken",
+          "thread finds it held and parks again. Does the scheduler trace show that?", "",
+          "## Method", "",
+          "- Window: harness phase 2 of S1 (hold 20 µs, think 1 µs, 8 threads, 1400 ms), the phase where all",
+          "  three non-FIFO locks are unfair. Trace time is aligned to the harness by the leader thread's two",
+          "  timer wake-ups at the start and end of the measured window (bench.c `sleep_until_tsc`); measured",
+          "  length vs nominal is in the JSON (all within 0.05 ms of 4500 ms).",
+          "- Victim = the thread with the fewest acquisitions in that phase. No thread had zero acquisitions in",
+          "  a non-transition phase in any E16 run, so by the definition in `analyze.py` none is *starved*;",
+          "  the victim is the closest case.",
+          "- Per wake-up of a sleeping worker (`sched_waking`): delay to its next switch-in, its run length to",
+          "  the next switch-out, and whether the waker stayed on its CPU in between.",
+          f"- *Failed wake-up* (park, ticket): the woken thread ran < {E16_SHORT_NS // 1000} µs (less than one 20 µs hold) and",
+          "  went back to sleep. Not usable for `stp:37850`/`ada`, which spin up to ~38-47 µs after waking.",
+          "- *Futile lower bound* (all locks): 1 − acquisitions / wake-ups. Each wake-up that ends in an",
+          "  acquisition accounts for at least one acquisition, so at least this share of wake-ups gained nothing.",
+          f"- *Releaser re-acquired* (park only): among failed wake-ups, the waker (= the releaser: `park` wakes",
+          f"  only in unlock) stayed on its CPU from the wake-up until the woken thread ran, and that took ≥ {E16_HEAD_NS // 1000} µs.",
+          "  `park` never spins (`spin_acq` = 0), so a thread that stays on its CPU past think time + one attempt",
+          "  holds the lock. For spinning locks the waker stays on its CPU either way, so the taker is not",
+          "  identifiable from scheduler events.",
+          "- Rule (written 2026-12-20, after the per-thread counts in the bench JSON were seen and before any",
+          "  trace metric was computed; **not pre-registered**): on the victim, barging *confirmed* if ≥ 20",
+          "  wake-ups and ≥ 50% of them futile (direct measure for park/ticket, lower bound for stp/ada);",
+          "  *refuted* if < 10%; *unclear* otherwise. Releaser mechanism (park): the same thresholds on the",
+          "  releaser share of failed wake-ups. Overall answer decided on park.", "",
+          "## Result", "",
+          f"**Releaser re-acquires before the woken thread runs: {overall.upper()}** (decided on `park`).", "",
+          "| Lock | Phase throughput | Jain | Victim | Victim acq / max thread | Victim wake-ups | Futile (lower bound) | Failed (direct, count) | Releaser re-acquired (of failed) | Wake-to-run p50 / p99 | Wake-to-run > think (1 µs) | Barging | Releaser |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|", *md_rows, "",
+          "## Per thread (phase 2)", "",
+          "| Lock | Thread | Acquisitions | Wake-ups | Wake-ups per acquisition | Failed (direct) | Releaser re-acquired (of failed) | Wake-to-run p50 | p99 | Longest run after a wake-up |",
+          "|---|---|---|---|---|---|---|---|---|---|", *thr_rows, "",
+          "A long run after a wake-up is a streak: the thread took the lock and kept re-acquiring it after each",
+          "release without sleeping in between.", "",
+          "## Caveats", "",
+          "- One run per lock (as pre-registered); T = 8, where the earlier experiments found little strict",
+          "  starvation (E13: starved runs were at T = 16). The victims here are disadvantaged, not starved.",
+          "- Machine state was not recorded by the root script. Calibration was "
+          f"{data['park']['iters_per_ns']:.2f} iterations/ns (E13: 3.13), so the clock was higher than in E11-E14; tracing",
+          "  adds cost to every context switch. Throughput is not comparable with E13.",
+          "- Deep idle states were enabled (normal setting), so wake-to-run delays include idle exit (see E15).",
+          "- The perf traces are not in git (1.5 GB); SHA-256 in `results/e16/perf-data.sha256`."]
+    write("e16", md, data)
+    return data["overall"]
 
 
 def analyze_e17():
