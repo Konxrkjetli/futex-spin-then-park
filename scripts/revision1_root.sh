@@ -4,17 +4,19 @@
 #        exit latency is > 1 us disabled on all CPUs (3 runs each); flags are ALWAYS restored.
 #   e16  barging trace: `perf sched record` of one S1 T=8 run each for park, stp:37850, ada,
 #        ticket:4750; bench JSON saved next to each trace.
-# usage: sudo ./scripts/revision1_root.sh e15|e16
+#   e17  turbo off (optional): cpufreq/boost = 0 for the E17 runs (40); the previous value is
+#        ALWAYS restored.
+# usage: sudo ./scripts/revision1_root.sh e15|e16|e17
 # Every command is printed before it runs. Refuses to run without root. Never pushes anything.
 set -euo pipefail
 
 if [[ $EUID -ne 0 ]]; then
-  echo "refusing to run: this script needs root (sudo ./scripts/revision1_root.sh e15|e16)" >&2
+  echo "refusing to run: this script needs root (sudo ./scripts/revision1_root.sh e15|e16|e17)" >&2
   exit 1
 fi
 what="${1:-}"
-if [[ "$what" != e15 && "$what" != e16 ]]; then
-  echo "usage: sudo ./scripts/revision1_root.sh e15|e16" >&2
+if [[ "$what" != e15 && "$what" != e16 && "$what" != e17 ]]; then
+  echo "usage: sudo ./scripts/revision1_root.sh e15|e16|e17" >&2
   exit 2
 fi
 user="${SUDO_USER:-}"
@@ -61,6 +63,27 @@ if [[ "$what" == e15 ]]; then
   # Same runner, same wakebench path as E1; the runner runs as the invoking user so that
   # results/ is not root-owned. The runner is resumable.
   as_user env FL_E15_ROOT=1 python3 scripts/run_experiments.py e15
+  exit 0
+fi
+
+if [[ "$what" == e17 ]]; then
+  boost=/sys/devices/system/cpu/cpufreq/boost
+  [[ -w "$boost" ]] || { echo "refusing to run: $boost is missing or not writable" >&2; exit 1; }
+  out=results/e17
+  as_user mkdir -p "$out"
+  before=$(<"$boost")
+  echo "$before" > "$out/boost-before.txt"
+  chown "$user" "$out/boost-before.txt"
+  restore_boost() {
+    echo "+ echo $before > $boost   # restore"
+    echo "$before" > "$boost"
+    echo "restored; boost = $(<"$boost")"
+  }
+  trap restore_boost EXIT
+  echo "+ echo 0 > $boost"
+  echo 0 > "$boost"
+  # The runner records cpufreq (incl. boost) in its session manifest at start and end.
+  as_user env FL_E17=1 python3 scripts/run_experiments.py e17
   exit 0
 fi
 

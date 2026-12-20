@@ -201,15 +201,30 @@ review; no verdict changed.
 10. **Untracked on purpose:** `REVISION_PROMPTS.md`, `docs/REVISION_PROMPTS.md` (empty),
     `revision1-draft.patch`, `revision1-results.zip`, `docs/revision1/MORNING_REPORT.md`.
 
-## 8. Decisions for the project lead
+## 8. Decisions (2026-12-20)
 
-1. Confirm the draft defaults taken for the open points (§7.2). A different reading would be
-   reported as a sensitivity row, not a new verdict.
-2. `ocap`: keep it as pre-registered, or write it up as "nearly inert, its counter costs 18% at S1
-   T=8". A version without that cost would be a new pre-registered lock (new tag), not a fix.
-3. E17 (turbo off, 40 runs, optional, needs root):
-   `echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost`, then
-   `FL_E17=1 python3 scripts/run_experiments.py e17`, then
-   `echo 1 | sudo tee /sys/devices/system/cpu/cpufreq/boost`.
-4. Where to keep the E16 `.data` traces long term (checksums are committed).
-5. Whether to push `revision-1` and the three tags, and when to merge into `main`.
+The project lead delegated these decisions ("do what you think is right"). Each is recorded with its
+reason, and each can be reversed.
+
+1. **Open-point defaults: kept.** Each default is the literal text of the tagged §5.11: the H5
+   span is "both 100 ns phases ... taken together"; H7 uses "the existing definition of
+   `scripts/analyze.py`"; H8(b) is the "literal reading"; the H8 reference set is "the static locks
+   present in E14 (`park`, `stp:37850`, `spin`)"; the code commit `3edc72d` is named in §5.11 B.
+   Choosing another reading now, after the data, would be post hoc. The verdicts in §5 stand.
+2. **`ocap`: reported as pre-registered.** H6 stays PARTIALLY SUPPORTED. The paper should add, as
+   exploratory, that the cap engaged on at most 0.07% of slow paths, that the S1 T=8 loss happened
+   with 0 caps, and that the proposed cause (the shared waiter counter) is untested. A version
+   without the counter would be a new pre-registered lock and is not part of this revision.
+3. **E17: run it.** It takes 40 runs, about 3 minutes, and answers the review's turbo point.
+   `scripts/revision1_root.sh e17` sets `cpufreq/boost` = 0 and always restores the previous value
+   on exit, as E15 does for idle states. It needs the project lead's sudo:
+   `sudo ./scripts/revision1_root.sh e17`. The analysis follows once the data exists.
+4. **E16 traces: kept in `results/e16/` (gitignored), not uploaded anywhere.** Checksums
+   re-verified 2026-12-20: 4/4 OK. Recommended: a copy on a second disk or private storage the
+   project lead controls. The committed extracts are enough to re-run the analysis; the traces are
+   needed only to extract again.
+5. **Not pushed, not merged.** The remote (`github.com/Konxrkjetli/futex-spin-then-park`) has
+   `main` only and no tags, and local `main` is 2 commits ahead of it (VERIFIED, 2026-12-20).
+   Publishing the branch, its data and its tags is left to the project lead. `revision-1` stays
+   separate from `main` until the revised paper is settled. When ready:
+   `git push origin revision-1` and `git push origin --tags`.
